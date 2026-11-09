@@ -58,6 +58,10 @@ public class SHAnchors extends JavaPlugin {
     private final Map<String, Object> pendingAnchors = new LinkedHashMap<>();
     // Faux si anchors.yml existe mais n'a pas pu être lu : on ne le réécrit pas
     private boolean anchorsLoaded = true;
+    // Écritures d'anchors.yml dans l'ordre des copies : une copie ancienne n'écrase jamais une plus récente
+    private final Object saveLock = new Object();
+    private long saveSequence;
+    private long writtenSequence;
 
     private static final Particle.DustOptions PARTICLE_PUBLIC = new Particle.DustOptions(Color.PURPLE, 1.0f);
     private static final Particle.DustOptions PARTICLE_ISLAND_ONLY = new Particle.DustOptions(Color.RED, 1.0f);
@@ -108,13 +112,13 @@ public class SHAnchors extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             cleanupOrphanedAnchorsLightweight();
             // Sauvegarde régulière : un arrêt brutal du serveur ne perd plus les ancres posées depuis le démarrage
-            saveAnchors();
+            saveAnchors(true);
         }, cleanupIntervalTicks, cleanupIntervalTicks);
     }
 
     @Override
     public void onDisable() {
-        saveAnchors();
+        saveAnchors(false);
         // Sécurité pour Plugman : nettoyage explicite
         HandlerList.unregisterAll(this);
         Bukkit.getScheduler().cancelTasks(this);
@@ -389,29 +393,55 @@ public class SHAnchors extends JavaPlugin {
         }
     }
 
-    private void saveAnchors() {
+    /**
+     * Copie les ancres sur le thread principal (rapide) ; la mise en YAML et l'écriture d'anchors.yml se font
+     * hors du thread principal quand {@code async} est vrai. Le YAML de toutes les ancres coûtait 7 à 42 ms de tick.
+     */
+    private void saveAnchors(boolean async) {
         if (!anchorsLoaded) return;
-        YamlConfiguration yaml = new YamlConfiguration();
+        List<AnchorSnapshot> snapshot = new ArrayList<>(anchors.size());
         for (Map.Entry<UUID, TeleportAnchor> entry : anchors.entrySet()) {
-            String key = entry.getKey().toString();
             TeleportAnchor anchor = entry.getValue();
-            yaml.set(key + ".location", anchor.getLocation());
-            yaml.set(key + ".islandOnly", anchor.isIslandOnly());
-            yaml.set(key + ".orientation", anchor.getOrientation().name());
             UUID linkedId = linkedAnchors.get(anchor.getId());
-            if (linkedId != null) {
-                yaml.set(key + ".linked", linkedId.toString());
-            }
+            snapshot.add(new AnchorSnapshot(entry.getKey().toString(), anchor.getLocation().clone(), anchor.isIslandOnly(),
+                anchor.getOrientation().name(), linkedId == null ? null : linkedId.toString()));
         }
-        pendingAnchors.forEach(yaml::set);
-        // Fichier temporaire puis remplacement : un arrêt pendant l'écriture ne laisse pas un anchors.yml tronqué
-        File target = new File(getDataFolder(), "anchors.yml");
-        File temp = new File(getDataFolder(), "anchors.yml.tmp");
-        try {
-            yaml.save(temp);
-            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException e) {
-            getLogger().severe("Impossible de sauvegarder les ancres dans anchors.yml: " + e.getMessage());
+        Map<String, Object> pending = new LinkedHashMap<>(pendingAnchors);
+        long sequence = ++saveSequence;
+        if (async) {
+            Bukkit.getScheduler().runTaskAsynchronously(this, () -> writeAnchors(snapshot, pending, sequence));
+        } else {
+            writeAnchors(snapshot, pending, sequence);
+        }
+    }
+
+    private record AnchorSnapshot(String key, Location location, boolean islandOnly, String orientation, String linked) {
+    }
+
+    private void writeAnchors(List<AnchorSnapshot> snapshot, Map<String, Object> pending, long sequence) {
+        synchronized (saveLock) {
+            // Une copie plus récente a déjà été écrite (sauvegarde de l'arrêt pendant une sauvegarde régulière)
+            if (sequence < writtenSequence) return;
+            writtenSequence = sequence;
+            YamlConfiguration yaml = new YamlConfiguration();
+            for (AnchorSnapshot anchor : snapshot) {
+                yaml.set(anchor.key() + ".location", anchor.location());
+                yaml.set(anchor.key() + ".islandOnly", anchor.islandOnly());
+                yaml.set(anchor.key() + ".orientation", anchor.orientation());
+                if (anchor.linked() != null) {
+                    yaml.set(anchor.key() + ".linked", anchor.linked());
+                }
+            }
+            pending.forEach(yaml::set);
+            // Fichier temporaire puis remplacement : un arrêt pendant l'écriture ne laisse pas un anchors.yml tronqué
+            File target = new File(getDataFolder(), "anchors.yml");
+            File temp = new File(getDataFolder(), "anchors.yml.tmp");
+            try {
+                yaml.save(temp);
+                Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException e) {
+                getLogger().severe("Impossible de sauvegarder les ancres dans anchors.yml: " + e.getMessage());
+            }
         }
     }
 
