@@ -18,6 +18,23 @@ Ancres de téléportation à poser et à lier entre elles : s'accroupir sur une 
 
 Utilisé sur : **Opale**.
 
+## Dépendances
+
+- Optionnelles : `SuperiorSkyblock2` (ancres réservées aux membres de l'île), `SHSkyBridge` (mode réseau)
+
+## Mode réseau
+
+Avec **SHSkyBridge** installé (plusieurs serveurs se partagent les îles, chacune étant hébergée par un seul) et `reseau.actif: true`
+(valeur par défaut) :
+
+- les ancres sont dans le `anchors.yml` de chaque serveur et suivent leur île quand SHSkyBridge la déplace (`/skybridge deplacer`) ;
+- l'ancien hôte garde ses copies : une ancre d'une autre île peut leur être liée (liaison d'administrateur) et sa destination doit rester connue ;
+- une ancre sur une île hébergée par un autre serveur n'est jamais vérifiée ni retirée ici (ses chunks ne sont pas à jour) ;
+- une liaison n'est jamais supprimée parce que sa destination est inconnue ici ou sur une île hébergée ailleurs : s'accroupir sur l'ancre
+  téléporte vers la destination, et SHSkyBridge envoie le joueur sur le serveur de l'île.
+
+Sans SHSkyBridge, ou sans la clé `reseau`, le plugin se comporte comme avant.
+
 ## Commandes
 
 | Commande | Alias | Description | Permission |

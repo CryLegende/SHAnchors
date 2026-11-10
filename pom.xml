@@ -91,5 +91,12 @@
             <version>2023.3</version>
             <scope>provided</scope>
         </dependency>
+        <!-- Facultatif à l'exécution (softdepend) : sans lui, le plugin se comporte comme sur un serveur seul -->
+        <dependency>
+            <groupId>org.Cry_Legende</groupId>
+            <artifactId>SHSkyBridge</artifactId>
+            <version>1.0</version>
+            <scope>provided</scope>
+        </dependency>
     </dependencies>
 </project>

@@ -1,3 +1,19 @@
+# ======================================================================== #
+# SHAnchors
+#
+# Plugin : ancres de téléportation à poser sur son île et à lier deux par deux : s'accroupir sur une ancre
+# téléporte à celle qui lui est liée. Une ancre peut être réservée aux membres de l'île ou ouverte à tous.
+#
+# Commandes :
+#   /shanchors give <joueur> [quantité]   Donne des ancres de téléportation (par défaut : op).
+#
+# Permissions :
+#   shanchors.give     Donner des ancres de téléportation (par défaut : op).
+#   shanchors.bypass   Poser et utiliser une ancre hors de son île (par défaut : op).
+#
+# Les ancres sont enregistrées dans anchors.yml. Avec plusieurs serveurs, voir la section 'reseau' en bas du fichier.
+# ======================================================================== #
+
 # Configuration de l'item Ancre de Téléportation
 anchor:
   name: "&5Ancre de Téléportation"
@@ -134,3 +150,11 @@ sounds:
     sound: "UI_BUTTON_CLICK"
     volume: 0.8
     pitch: 1.5
+
+# Mode réseau. Actif seulement si SHSkyBridge est installé (plusieurs serveurs se partagent les îles) et 'actif' vaut
+# true. Chaque serveur ne vérifie et ne nettoie que les ancres des îles qu'il héberge, et une liaison n'est jamais
+# supprimée parce que sa destination est inconnue ici ou sur une île hébergée ailleurs (la téléportation y envoie le joueur).
+# Les ancres d'une île suivent l'île quand SHSkyBridge la déplace. Sans SHSkyBridge, rien de ceci n'est utilisé.
+# Demande un redémarrage.
+reseau:
+  actif: true

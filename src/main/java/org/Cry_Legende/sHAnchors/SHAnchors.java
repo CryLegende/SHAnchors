@@ -3,6 +3,8 @@ package org.Cry_Legende.sHAnchors;
 import com.bgsoftware.superiorskyblock.api.SuperiorSkyblockAPI;
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import com.bgsoftware.superiorskyblock.api.wrappers.SuperiorPlayer;
+import org.Cry_Legende.sHAnchors.network.IslandHosts;
+import org.Cry_Legende.sHAnchors.network.SkyBridgeHosts;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
@@ -67,6 +69,9 @@ public class SHAnchors extends JavaPlugin {
     private static final Particle.DustOptions PARTICLE_ISLAND_ONLY = new Particle.DustOptions(Color.RED, 1.0f);
 
     private boolean ssbHookEnabled = false;
+    // Non nul seulement avec SHSkyBridge (plusieurs serveurs se partagent les îles) : les ancres d'une île hébergée
+    // ailleurs ne sont ni vérifiées ni retirées ici, et une liaison n'est jamais supprimée faute de pouvoir la vérifier
+    private IslandHosts hosts;
 
     private static final String BYPASS_PERMISSION = "shanchors.bypass";
 
@@ -83,6 +88,8 @@ public class SHAnchors extends JavaPlugin {
             ssbHookEnabled = false;
             getLogger().info("SuperiorSkyblock2 non détecté : hook désactivé.");
         }
+
+        enableNetwork();
 
         getServer().getPluginManager().registerEvents(new AnchorListener(this), this);
         Objects.requireNonNull(getCommand("shanchors")).setExecutor(new AnchorCommand(this));
@@ -127,6 +134,37 @@ public class SHAnchors extends JavaPlugin {
 
     public static SHAnchors getInstance() {
         return instance;
+    }
+
+    /**
+     * Passe en mode réseau si SHSkyBridge est installé et 'reseau.actif' est vrai. Les classes qui touchent à SHSkyBridge
+     * ne sont chargées qu'ici : sans lui, le plugin se comporte exactement comme avant.
+     */
+    private void enableNetwork() {
+        if (!config.getBoolean("reseau.actif", true)) return;
+        if (!ssbHookEnabled || !Bukkit.getPluginManager().isPluginEnabled("SHSkyBridge")) return;
+        try {
+            hosts = SkyBridgeHosts.open();
+            getLogger().info("SHSkyBridge détecté : seules les ancres des îles hébergées ici sont vérifiées, aucune liaison n'est supprimée faute de pouvoir la vérifier.");
+        } catch (Exception | LinkageError e) {
+            hosts = null;
+            getLogger().severe("SHSkyBridge présent mais inutilisable, fonctionnement d'un serveur seul : " + e);
+        }
+    }
+
+    /** Mode réseau actif (plusieurs serveurs hébergent des îles). */
+    public boolean isNetwork() {
+        return hosts != null;
+    }
+
+    /**
+     * Vrai si l'ancre est sur une île hébergée par un autre serveur : ses chunks ne sont pas à jour ici, ce qu'on y lit
+     * ne prouve rien. Jamais vrai sans SHSkyBridge, ni pour une ancre hors de toute île.
+     */
+    public boolean isForeign(TeleportAnchor anchor) {
+        if (hosts == null) return false;
+        Island island = SuperiorSkyblockAPI.getIslandAt(anchor.getLocation());
+        return island != null && !hosts.isHostedHere(island.getUniqueId());
     }
 
     public FileConfiguration getPluginConfig() {
@@ -454,6 +492,8 @@ public class SHAnchors extends JavaPlugin {
             Location loc = anchor.getLocation();
             World world = loc.getWorld();
             if (world == null || !world.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) continue;
+            // Chunk d'une île hébergée ailleurs, chargé ici par hasard : son contenu n'est pas celui de l'île
+            if (isForeign(anchor)) continue;
             if (loc.getBlock().getType() != Material.RESPAWN_ANCHOR) {
                 cleanupInvalidAnchor(anchor);
                 cleanedCount++;
@@ -677,15 +717,19 @@ class AnchorListener implements Listener {
 
         TeleportAnchor destAnchor = plugin.getAnchors().get(linkedId);
         if (destAnchor == null) {
-            // Destination dans un monde pas encore chargé : on garde la liaison
-            if (!plugin.isPendingAnchor(linkedId)) {
+            // Destination dans un monde pas encore chargé : on garde la liaison. Avec plusieurs serveurs, une
+            // destination inconnue ici est sur un autre serveur : la liaison reste aussi
+            if (!plugin.isPendingAnchor(linkedId) && !plugin.isNetwork()) {
                 plugin.getLinkedAnchors().remove(originAnchor.getId());
             }
             return;
         }
 
+        // Une destination sur une île hébergée ailleurs n'est pas vérifiée (ses chunks ne sont pas à jour ici, les lire
+        // les chargerait pour rien) : SHSkyBridge envoie le joueur sur le serveur de l'île
+        boolean destinationChecked = !plugin.isForeign(destAnchor);
         if (originAnchor.getLocation().getBlock().getType() != Material.RESPAWN_ANCHOR ||
-            destAnchor.getLocation().getBlock().getType() != Material.RESPAWN_ANCHOR) {
+            (destinationChecked && destAnchor.getLocation().getBlock().getType() != Material.RESPAWN_ANCHOR)) {
             plugin.getLinkedAnchors().remove(originAnchor.getId());
             return;
         }
@@ -716,7 +760,8 @@ class AnchorListener implements Listener {
             if (success) {
                 playTeleportEffects(player, player.getLocation());
                 player.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.teleported")));
-            } else {
+            } else if (destinationChecked) {
+                // Vers une île d'un autre serveur, SHSkyBridge annule la téléportation et envoie le joueur : pas un échec
                 player.sendMessage(ChatColor.RED + "La téléportation a échoué.");
                 plugin.getTeleportCooldown().remove(player.getUniqueId());
             }

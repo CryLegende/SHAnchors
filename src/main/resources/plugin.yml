@@ -3,7 +3,8 @@ version: '${project.version}'
 main: org.Cry_Legende.sHAnchors.SHAnchors
 api-version: '1.20'
 author: Cry_Legende
-softdepend: [SuperiorSkyblock2]
+# SHSkyBridge est facultatif : sans lui, le plugin se comporte comme sur un serveur seul.
+softdepend: [SuperiorSkyblock2, SHSkyBridge]
 
 commands:
   shanchors:
