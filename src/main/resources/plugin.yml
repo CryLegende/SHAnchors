@@ -8,14 +8,27 @@ softdepend: [SuperiorSkyblock2, SHSkyBridge]
 
 commands:
   shanchors:
-    description: Commandes du plugin SHAnchors
-    usage: /shanchors give <joueur> [quantité]
-    permission: shanchors.give
+    description: Administration de SHAnchors (give, reload, info).
+    usage: /shanchors <give|reload|info>
+    permission: shanchors.admin.give;shanchors.admin.reload;shanchors.admin.info
 
 permissions:
-  shanchors.give:
-    description: Permet de donner des ancres de téléportation
+  shanchors.admin:
+    description: Toute l'administration de SHAnchors.
+    default: op
+    children:
+      shanchors.admin.give: true
+      shanchors.admin.reload: true
+      shanchors.admin.info: true
+  shanchors.admin.give:
+    description: Donner des ancres de téléportation (/shanchors give).
+    default: op
+  shanchors.admin.reload:
+    description: Recharger config.yml et messages.yml (/shanchors reload).
+    default: op
+  shanchors.admin.info:
+    description: Voir l'état de l'ancre regardée (/shanchors info).
     default: op
   shanchors.bypass:
-    description: Permet dy bypass la protection d'île
+    description: Poser et utiliser une ancre hors de son île.
     default: op

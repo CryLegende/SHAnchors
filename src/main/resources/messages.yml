@@ -1,0 +1,43 @@
+# Messages de SHAnchors. Couleurs avec &. Un message vide n'est pas envoyé.
+# Placeholders : %player%, %amount%, %status%, %commands%, %error%, %world%, %x%, %y%, %z%, %orientation%.
+
+player-only: "&7&l« &c&lSH &8&l» &7Cette commande ne peut être utilisée que par un joueur."
+no-permission: "&7&l« &c&lSH &8&l» &7Vous n'avez pas la permission d'utiliser cette commande."
+specify-player: "&7&l« &c&lSH &8&l» &7Veuillez spécifier un joueur."
+player-not-found: "&7&l« &c&lSH &8&l» &7Joueur introuvable."
+invalid-amount: "&7&l« &c&lSH &8&l» &7Quantité invalide."
+anchor-given: "&7&l« &a&lSH &8&l» &7Vous avez donné &e%amount% &7ancre(s) à &e%player%&7."
+anchor-placed: "&7&l« &a&lSH &8&l» &7Ancre placée! Clic-droit pour la configurer."
+anchor-broken: "&7&l« &c&lSH &8&l» &7Ancre détruite."
+anchor-linked: "&7&l« &a&lSH &8&l» &7Ancre liée avec succès!"
+anchor-unlinked: "&7&l« &c&lSH &8&l» &7Liaison d'ancre supprimée."
+already-linked: "&7&l« &c&lSH &8&l» &7Cette ancre est déjà liée."
+no-anchor-selected: "&7&l« &c&lSH &8&l» &7Vous devez d'abord sélectionner une ancre à lier."
+cant-link-same: "&7&l« &c&lSH &8&l» &7Vous ne pouvez pas lier une ancre à elle-même."
+teleported: "&7&l« &a&lSH &8&l» &7Vous avez été téléporté!"
+link-start: "&7&l« &a&lSH &8&l» &7Cliquez sur l'autre ancre pour établir la connexion."
+not-on-island: "&7&l« &c&lSH &8&l» &7Vous ne pouvez placer des ancres que sur votre île."
+cannot-use-restricted-anchor: "&7&l« &c&lSH &8&l» &7Cette ancre est restreinte aux membres de l'île."
+anchor-access-changed: "&7&l« &a&lSH &8&l» &7Accès à l'ancre changé en: &e%status%"
+status-public: "Tout le monde"
+status-island: "Membres de l'île"
+link-expired: "&7&l« &c&lSH &8&l» &7La tentative de liaison a expiré."
+not-linked: "&7&l« &c&lSH &8&l» &7Cette ancre n'est pas liée."
+teleport-failed: "&7&l« &c&lSH &8&l» &cLa téléportation a échoué."
+
+# Administration
+admin-usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shanchors <%commands%>&7."
+reload-done: "&7&l« &a&lSH &8&l» &7Configuration SHAnchors rechargée. &8(&7la section reseau demande un redémarrage&8)"
+reload-error: "&7&l« &c&lSH &8&l» &cRechargement annulé&7 : &c%error%&7. L'ancienne configuration reste en place."
+
+# /shanchors info
+info-none: "&7&l« &c&lSH &8&l» &7Aucune ancre de téléportation là où vous regardez."
+info-header: "&7&l« &e&lSH &8&l» &7Ancre de téléportation :"
+info-position: " &8• &7Position : &e%world% %x% %y% %z%"
+info-access: " &8• &7Accès : &e%status%"
+info-orientation: " &8• &7Orientation : &e%orientation%"
+info-link-none: " &8• &7Liaison : &enon liée"
+info-link: " &8• &7Liaison : &e%world% %x% %y% %z%"
+info-link-pending: " &8• &7Liaison : &edestination dans un monde pas encore chargé"
+info-link-unknown: " &8• &7Liaison : &edestination inconnue sur ce serveur"
+info-foreign: " &8• &7Île hébergée par un autre serveur : &eancre vérifiée là-bas"

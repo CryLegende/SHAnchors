@@ -37,16 +37,23 @@ Sans SHSkyBridge, ou sans la clé `reseau`, le plugin se comporte comme avant.
 
 ## Commandes
 
-| Commande | Alias | Description | Permission |
-|---|---|---|---|
-| `/shanchors` | — | Commandes du plugin SHAnchors | `shanchors.give` |
+| Commande | Description | Permission |
+|---|---|---|
+| `/shanchors give <joueur> [quantité]` | Donne des ancres de téléportation. | `shanchors.admin.give` |
+| `/shanchors reload` | Recharge `config.yml` et `messages.yml`. Un fichier illisible ne change rien : le message donne le fichier et l'erreur. La section `reseau` demande un redémarrage, `anchors.yml` n'est jamais touché. | `shanchors.admin.reload` |
+| `/shanchors info` | Affiche l'état de l'ancre regardée : position, accès, orientation, liaison. Joueur seulement. | `shanchors.admin.info` |
+
+`/shanchors` n'a pas d'alias. Sans argument, il rappelle les sous-commandes que l'on a le droit d'utiliser. `give` et `reload` marchent depuis la console.
 
 ## Permissions
 
 | Permission | Description | Par défaut |
 |---|---|---|
-| `shanchors.give` | Permet de donner des ancres de téléportation | `op` |
-| `shanchors.bypass` | Permet dy bypass la protection d'île | `op` |
+| `shanchors.admin` | Toute l'administration (parent des trois permissions suivantes). | `op` |
+| `shanchors.admin.give` | `/shanchors give`. | `op` |
+| `shanchors.admin.reload` | `/shanchors reload`. | `op` |
+| `shanchors.admin.info` | `/shanchors info`. | `op` |
+| `shanchors.bypass` | Poser et utiliser une ancre hors de son île. | `op` |
 
 ## Configuration
 
@@ -54,8 +61,11 @@ Fichiers par défaut repris du serveur (secrets remplacés par `CHANGE_ME`). Cli
 
 <pre>
 plugins/ShAnchors/
-└── <a href="src/main/resources/config.yml">config.yml</a>
+├── <a href="src/main/resources/config.yml">config.yml</a>     item de l'ancre, menu, sons, délai de téléportation, mode réseau
+└── <a href="src/main/resources/messages.yml">messages.yml</a>   messages du plugin
 </pre>
+
+Au premier démarrage, `messages.yml` est créé à partir de la section `messages` de l'ancien `config.yml` si elle existe, puis complété par les valeurs du jar. Cette section n'est plus lue ensuite.
 
 ## Compilation
 

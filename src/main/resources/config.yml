@@ -4,14 +4,21 @@
 # Plugin : ancres de téléportation à poser sur son île et à lier deux par deux : s'accroupir sur une ancre
 # téléporte à celle qui lui est liée. Une ancre peut être réservée aux membres de l'île ou ouverte à tous.
 #
-# Commandes :
-#   /shanchors give <joueur> [quantité]   Donne des ancres de téléportation (par défaut : op).
+# Commandes (racine d'administration, console comprise sauf info) :
+#   /shanchors give <joueur> [quantité]   Donne des ancres de téléportation.
+#   /shanchors reload                     Recharge config.yml et messages.yml. Un fichier illisible ne change rien.
+#                                         La section 'reseau' demande un redémarrage ; anchors.yml n'est jamais touché.
+#   /shanchors info                       Affiche l'état de l'ancre regardée (joueur seulement).
 #
-# Permissions :
-#   shanchors.give     Donner des ancres de téléportation (par défaut : op).
-#   shanchors.bypass   Poser et utiliser une ancre hors de son île (par défaut : op).
+# Permissions (op par défaut) :
+#   shanchors.admin          Parent des trois permissions suivantes.
+#     shanchors.admin.give     /shanchors give
+#     shanchors.admin.reload   /shanchors reload
+#     shanchors.admin.info     /shanchors info
+#   shanchors.bypass         Poser et utiliser une ancre hors de son île.
 #
-# Les ancres sont enregistrées dans anchors.yml. Avec plusieurs serveurs, voir la section 'reseau' en bas du fichier.
+# Les ancres sont enregistrées dans anchors.yml. Les messages sont dans messages.yml. Avec plusieurs serveurs,
+# voir la section 'reseau' en bas du fichier.
 # ======================================================================== #
 
 # Configuration de l'item Ancre de Téléportation
@@ -24,31 +31,6 @@ anchor:
     - ""
     - "&7&o(( &5Accroupissez-vous sur l'ancre"
     - "&5pour vous &5téléporter ! &7&o))"
-
-# Messages du plugin
-messages:
-  player-only: "&7&l« &c&lSH &8&l» &7Cette commande ne peut être utilisée que par un joueur."
-  no-permission: "&7&l« &c&lSH &8&l» &7Vous n'avez pas la permission d'utiliser cette commande."
-  invalid-args: "&7&l« &c&lSH &8&l» &7Utilisation: /shanchors give <joueur> [quantité]"
-  specify-player: "&7&l« &c&lSH &8&l» &7Veuillez spécifier un joueur."
-  player-not-found: "&7&l« &c&lSH &8&l» &7Joueur introuvable."
-  invalid-amount: "&7&l« &c&lSH &8&l» &7Quantité invalide."
-  anchor-given: "&7&l« &a&lSH &8&l» &7Vous avez donné &e%amount% &7ancre(s) à &e%player%&7."
-  anchor-placed: "&7&l« &a&lSH &8&l» &7Ancre placée! Clic-droit pour la configurer."
-  anchor-broken: "&7&l« &c&lSH &8&l» &7Ancre détruite."
-  anchor-linked: "&7&l« &a&lSH &8&l» &7Ancre liée avec succès!"
-  anchor-unlinked: "&7&l« &c&lSH &8&l» &7Liaison d'ancre supprimée."
-  already-linked: "&7&l« &c&lSH &8&l» &7Cette ancre est déjà liée."
-  no-anchor-selected: "&7&l« &c&lSH &8&l» &7Vous devez d'abord sélectionner une ancre à lier."
-  cant-link-same: "&7&l« &c&lSH &8&l» &7Vous ne pouvez pas lier une ancre à elle-même."
-  teleported: "&7&l« &a&lSH &8&l» &7Vous avez été téléporté!"
-  link-start: "&7&l« &a&lSH &8&l» &7Cliquez sur l'autre ancre pour établir la connexion."
-  # --- MODIFIÉ ---
-  not-on-island: "&7&l« &c&lSH &8&l» &7Vous ne pouvez placer des ancres que sur votre île."
-  cannot-use-restricted-anchor: "&7&l« &c&lSH &8&l» &7Cette ancre est restreinte aux membres de l'île."
-  anchor-access-changed: "&7&l« &a&lSH &8&l» &7Accès à l'ancre changé en: &e%status%"
-  status-public: "Tout le monde"
-  status-island: "Membres de l'île"
 
 # Configuration du menu (GUI)
 gui:

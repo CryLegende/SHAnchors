@@ -8,9 +8,10 @@ import org.Cry_Legende.sHAnchors.network.SkyBridgeHosts;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
@@ -41,6 +42,7 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -51,6 +53,8 @@ import java.util.stream.Collectors;
 public class SHAnchors extends JavaPlugin {
     private static SHAnchors instance;
     private FileConfiguration config;
+    // Textes de messages.yml, remplacés d'un bloc par /shanchors reload
+    private volatile YamlConfiguration messages = new YamlConfiguration();
     private final Map<UUID, TeleportAnchor> anchors = new HashMap<>();
     private final Map<UUID, UUID> linkedAnchors = new HashMap<>();
     private final Map<UUID, UUID> anchorSelectionMode = new HashMap<>();
@@ -80,6 +84,13 @@ public class SHAnchors extends JavaPlugin {
         instance = this;
         saveDefaultConfig();
         config = getConfig();
+        try {
+            messages = readMessages(config);
+        } catch (IOException | InvalidConfigurationException e) {
+            // Jamais réécrit : le fichier du serveur reste tel quel, les textes du jar servent en attendant
+            getLogger().severe("messages.yml illisible (" + detail(e) + "), textes du jar utilisés. Corrigez le fichier puis faites /shanchors reload.");
+            messages = jarMessages();
+        }
 
         if (Bukkit.getPluginManager().getPlugin("SuperiorSkyblock2") != null) {
             ssbHookEnabled = true;
@@ -92,7 +103,9 @@ public class SHAnchors extends JavaPlugin {
         enableNetwork();
 
         getServer().getPluginManager().registerEvents(new AnchorListener(this), this);
-        Objects.requireNonNull(getCommand("shanchors")).setExecutor(new AnchorCommand(this));
+        AnchorCommand anchorCommand = new AnchorCommand(this);
+        Objects.requireNonNull(getCommand("shanchors")).setExecutor(anchorCommand);
+        getCommand("shanchors").setTabCompleter(anchorCommand);
 
         loadAnchors();
         cleanupOrphanedAnchorsLightweight();
@@ -165,6 +178,89 @@ public class SHAnchors extends JavaPlugin {
         if (hosts == null) return false;
         Island island = SuperiorSkyblockAPI.getIslandAt(anchor.getLocation());
         return island != null && !hosts.isHostedHere(island.getUniqueId());
+    }
+
+    /** Texte de messages.yml, couleurs appliquées. Les placeholders sont passés par paires : "%player%", "Steve". */
+    public String message(String key, String... placeholders) {
+        String text = messages.getString(key, key);
+        for (int i = 0; i + 1 < placeholders.length; i += 2) {
+            text = text.replace(placeholders[i], placeholders[i + 1]);
+        }
+        return ChatColor.translateAlternateColorCodes('&', text);
+    }
+
+    private YamlConfiguration jarMessages() {
+        try (Reader reader = new InputStreamReader(Objects.requireNonNull(getResource("messages.yml")), StandardCharsets.UTF_8)) {
+            return YamlConfiguration.loadConfiguration(reader);
+        } catch (IOException | RuntimeException e) {
+            return new YamlConfiguration();
+        }
+    }
+
+    /**
+     * messages.yml du serveur, complété par les valeurs du jar. S'il n'existe pas, il est créé à partir de la section
+     * 'messages' de config.yml (textes du serveur conservés) puis de celles du jar ; cette section n'est plus lue ensuite.
+     */
+    private YamlConfiguration readMessages(FileConfiguration source) throws IOException, InvalidConfigurationException {
+        File file = new File(getDataFolder(), "messages.yml");
+        YamlConfiguration defaults = jarMessages();
+        if (!file.exists()) {
+            ConfigurationSection legacy = source.getConfigurationSection("messages");
+            YamlConfiguration created = new YamlConfiguration();
+            created.options().setHeader(List.of(
+                "Messages de SHAnchors. Couleurs avec &. Placeholders : %player%, %amount%, %status%, %commands%,",
+                "%file%, %error%, %world%, %x%, %y%, %z%, %orientation%. Un message vide n'est pas envoyé."));
+            for (String key : defaults.getKeys(true)) {
+                if (defaults.isConfigurationSection(key)) continue;
+                created.set(key, legacy != null && legacy.isString(key) ? legacy.getString(key) : defaults.getString(key));
+            }
+            if (legacy != null) {
+                for (String key : legacy.getKeys(true)) {
+                    if (legacy.isString(key) && !created.contains(key)) created.set(key, legacy.getString(key));
+                }
+            }
+            getDataFolder().mkdirs();
+            created.save(file);
+        }
+        YamlConfiguration loaded = new YamlConfiguration();
+        loaded.load(file);
+        loaded.setDefaults(defaults);
+        return loaded;
+    }
+
+    /**
+     * Relit config.yml et messages.yml. Les deux sont lus avant d'être pris en compte : si l'un est illisible rien ne
+     * change. anchors.yml (données) n'est jamais touché.
+     *
+     * @return null si tout est rechargé, sinon « fichier : erreur »
+     */
+    public String reloadFiles() {
+        YamlConfiguration fresh = new YamlConfiguration();
+        try {
+            fresh.load(new File(getDataFolder(), "config.yml"));
+        } catch (IOException | InvalidConfigurationException e) {
+            return "config.yml : " + detail(e);
+        }
+        try (Reader reader = new InputStreamReader(Objects.requireNonNull(getResource("config.yml")), StandardCharsets.UTF_8)) {
+            fresh.setDefaults(YamlConfiguration.loadConfiguration(reader));
+        } catch (IOException | RuntimeException ignored) {
+            // sans valeurs du jar, les valeurs par défaut du code s'appliquent
+        }
+        YamlConfiguration freshMessages;
+        try {
+            freshMessages = readMessages(fresh);
+        } catch (IOException | InvalidConfigurationException e) {
+            return "messages.yml : " + detail(e);
+        }
+        config = fresh;
+        messages = freshMessages;
+        return null;
+    }
+
+    /** Erreur de lecture sur une seule ligne, sans code couleur. */
+    private static String detail(Exception error) {
+        String text = String.valueOf(error.getMessage()).replaceAll("[\s&§]+", " ").trim();
+        return text.length() > 200 ? text.substring(0, 200) + "..." : text;
     }
 
     public FileConfiguration getPluginConfig() {
@@ -541,7 +637,11 @@ public class SHAnchors extends JavaPlugin {
 // POUR ÉVITER LES ERREURS LORS DU RELOAD PLUGMAN
 // -----------------------------------------------------------
 
-class AnchorCommand implements CommandExecutor {
+class AnchorCommand implements TabExecutor {
+    static final String GIVE_PERMISSION = "shanchors.admin.give";
+    static final String RELOAD_PERMISSION = "shanchors.admin.reload";
+    static final String INFO_PERMISSION = "shanchors.admin.info";
+
     private final SHAnchors plugin;
 
     public AnchorCommand(SHAnchors plugin) {
@@ -550,47 +650,128 @@ class AnchorCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        FileConfiguration config = plugin.getPluginConfig();
-        if (args.length < 1) {
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.invalid-args")));
-            return true;
+        String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        switch (sub) {
+            case "give" -> give(sender, args);
+            case "reload" -> reload(sender);
+            case "info" -> info(sender);
+            default -> usage(sender);
         }
-        if (args[0].equalsIgnoreCase("give")) {
-            if (!(sender instanceof Player) && args.length < 2) {
-                sender.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.specify-player")));
-                return true;
-            }
-            if (sender instanceof Player && !sender.hasPermission("shanchors.give")) {
-                sender.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.no-permission")));
-                return true;
-            }
-            if (args.length < 2) {
-                sender.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.specify-player")));
-                return true;
-            }
-            Player target = Bukkit.getPlayer(args[1]);
-            if (target == null) {
-                sender.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.player-not-found")));
-                return true;
-            }
-            int amount = 1;
-            if (args.length >= 3) {
-                try {
-                    amount = Integer.parseInt(args[2]);
-                } catch (NumberFormatException e) {
-                    sender.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.invalid-amount")));
-                    return true;
-                }
-            }
-            ItemStack anchorItem = plugin.createAnchorItem(amount);
-            target.getInventory().addItem(anchorItem);
-            String giveMessage = config.getString("messages.anchor-given", "&aVous avez donné &e%amount% &aancre(s) à &e%player%&a.")
-                .replace("%player%", target.getName())
-                .replace("%amount%", String.valueOf(amount));
-            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', giveMessage));
-            return true;
-        }
+        return true;
+    }
+
+    private boolean allowed(CommandSender sender, String permission) {
+        if (sender.hasPermission(permission)) return true;
+        sender.sendMessage(plugin.message("no-permission"));
         return false;
+    }
+
+    private void usage(CommandSender sender) {
+        List<String> commands = allowedCommands(sender);
+        if (commands.isEmpty()) {
+            sender.sendMessage(plugin.message("no-permission"));
+            return;
+        }
+        sender.sendMessage(plugin.message("admin-usage", "%commands%", String.join("|", commands)));
+    }
+
+    private List<String> allowedCommands(CommandSender sender) {
+        List<String> commands = new ArrayList<>();
+        if (sender.hasPermission(GIVE_PERMISSION)) commands.add("give");
+        if (sender.hasPermission(RELOAD_PERMISSION)) commands.add("reload");
+        if (sender.hasPermission(INFO_PERMISSION) && sender instanceof Player) commands.add("info");
+        return commands;
+    }
+
+    private void give(CommandSender sender, String[] args) {
+        if (!allowed(sender, GIVE_PERMISSION)) return;
+        if (args.length < 2) {
+            sender.sendMessage(plugin.message("specify-player"));
+            return;
+        }
+        Player target = Bukkit.getPlayer(args[1]);
+        if (target == null) {
+            sender.sendMessage(plugin.message("player-not-found"));
+            return;
+        }
+        int amount = 1;
+        if (args.length >= 3) {
+            try {
+                amount = Integer.parseInt(args[2]);
+            } catch (NumberFormatException e) {
+                sender.sendMessage(plugin.message("invalid-amount"));
+                return;
+            }
+        }
+        target.getInventory().addItem(plugin.createAnchorItem(amount));
+        sender.sendMessage(plugin.message("anchor-given", "%player%", target.getName(), "%amount%", String.valueOf(amount)));
+    }
+
+    private void reload(CommandSender sender) {
+        if (!allowed(sender, RELOAD_PERMISSION)) return;
+        String error = plugin.reloadFiles();
+        if (error != null) {
+            plugin.getLogger().warning(error + ". Rechargement annulé, ancienne configuration conservée.");
+            sender.sendMessage(plugin.message("reload-error", "%error%", error));
+            return;
+        }
+        sender.sendMessage(plugin.message("reload-done"));
+    }
+
+    /** Ancre regardée par le joueur : position, accès, orientation et liaison. */
+    private void info(CommandSender sender) {
+        if (!allowed(sender, INFO_PERMISSION)) return;
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(plugin.message("player-only"));
+            return;
+        }
+        Block block = player.getTargetBlockExact(5);
+        TeleportAnchor anchor = block == null ? null : plugin.getAnchorAt(block.getLocation());
+        if (anchor == null) {
+            player.sendMessage(plugin.message("info-none"));
+            return;
+        }
+        player.sendMessage(plugin.message("info-header"));
+        player.sendMessage(plugin.message("info-position", place(anchor.getLocation())));
+        player.sendMessage(plugin.message("info-access", "%status%",
+            plugin.message(anchor.isIslandOnly() ? "status-island" : "status-public")));
+        String orientation = plugin.getPluginConfig().getString("gui.orientation-item.states." + anchor.getOrientation().name(),
+            anchor.getOrientation().name());
+        player.sendMessage(plugin.message("info-orientation", "%orientation%", ChatColor.translateAlternateColorCodes('&', orientation)));
+        UUID linkedId = plugin.getLinkedAnchors().get(anchor.getId());
+        TeleportAnchor destination = linkedId == null ? null : plugin.getAnchors().get(linkedId);
+        if (linkedId == null) {
+            player.sendMessage(plugin.message("info-link-none"));
+        } else if (destination != null) {
+            player.sendMessage(plugin.message("info-link", place(destination.getLocation())));
+        } else if (plugin.isPendingAnchor(linkedId)) {
+            player.sendMessage(plugin.message("info-link-pending"));
+        } else {
+            player.sendMessage(plugin.message("info-link-unknown"));
+        }
+        if (plugin.isForeign(anchor)) {
+            player.sendMessage(plugin.message("info-foreign"));
+        }
+    }
+
+    private static String[] place(Location location) {
+        World world = location.getWorld();
+        return new String[]{"%world%", world == null ? "?" : world.getName(),
+            "%x%", String.valueOf(location.getBlockX()), "%y%", String.valueOf(location.getBlockY()), "%z%", String.valueOf(location.getBlockZ())};
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) {
+            String start = args[0].toLowerCase(Locale.ROOT);
+            return allowedCommands(sender).stream().filter(option -> option.startsWith(start)).toList();
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("give") && sender.hasPermission(GIVE_PERMISSION)) {
+            String start = args[1].toLowerCase(Locale.ROOT);
+            return Bukkit.getOnlinePlayers().stream().map(Player::getName)
+                .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(start)).toList();
+        }
+        return List.of();
     }
 }
 
@@ -625,7 +806,7 @@ class AnchorListener implements Listener {
             Island island = SuperiorSkyblockAPI.getIslandAt(loc);
             SuperiorPlayer sPlayer = SuperiorSkyblockAPI.getPlayer(player);
             if (island == null || !island.isMember(sPlayer)) {
-                player.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.not-on-island")));
+                player.sendMessage(plugin.message("not-on-island"));
                 event.setCancelled(true);
                 return;
             }
@@ -635,7 +816,7 @@ class AnchorListener implements Listener {
         TeleportAnchor anchor = new TeleportAnchor(loc);
         plugin.getAnchors().put(anchor.getId(), anchor);
         plugin.addAnchorToChunkMap(anchor);
-        player.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.anchor-placed")));
+        player.sendMessage(plugin.message("anchor-placed"));
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -662,17 +843,17 @@ class AnchorListener implements Listener {
         if (plugin.getAnchorSelectionMode().containsKey(player.getUniqueId())) {
             UUID firstAnchorId = plugin.getAnchorSelectionMode().get(player.getUniqueId());
             if (firstAnchorId.equals(anchor.getId())) {
-                player.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.cant-link-same")));
+                player.sendMessage(plugin.message("cant-link-same"));
                 return;
             }
             if (plugin.getLinkedAnchors().containsKey(firstAnchorId) || plugin.getLinkedAnchors().containsKey(anchor.getId())) {
-                player.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.already-linked")));
+                player.sendMessage(plugin.message("already-linked"));
                 plugin.getAnchorSelectionMode().remove(player.getUniqueId());
                 return;
             }
             plugin.getLinkedAnchors().put(firstAnchorId, anchor.getId());
             plugin.getLinkedAnchors().put(anchor.getId(), firstAnchorId);
-            player.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.anchor-linked")));
+            player.sendMessage(plugin.message("anchor-linked"));
             plugin.playSound(player, "sounds.link-performed");
             plugin.getAnchorSelectionMode().remove(player.getUniqueId());
             event.setCancelled(true);
@@ -707,7 +888,7 @@ class AnchorListener implements Listener {
             Island island = SuperiorSkyblockAPI.getIslandAt(originAnchor.getLocation());
             SuperiorPlayer sPlayer = SuperiorSkyblockAPI.getPlayer(player);
             if (island == null || !island.isMember(sPlayer)) {
-                player.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.cannot-use-restricted-anchor")));
+                player.sendMessage(plugin.message("cannot-use-restricted-anchor"));
                 return;
             }
         }
@@ -759,10 +940,10 @@ class AnchorListener implements Listener {
         player.teleportAsync(safeLoc).thenAccept(success -> {
             if (success) {
                 playTeleportEffects(player, player.getLocation());
-                player.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.teleported")));
+                player.sendMessage(plugin.message("teleported"));
             } else if (destinationChecked) {
                 // Vers une île d'un autre serveur, SHSkyBridge annule la téléportation et envoie le joueur : pas un échec
-                player.sendMessage(ChatColor.RED + "La téléportation a échoué.");
+                player.sendMessage(plugin.message("teleport-failed"));
                 plugin.getTeleportCooldown().remove(player.getUniqueId());
             }
         });
@@ -788,11 +969,11 @@ class AnchorListener implements Listener {
 
         if (clicked.getType() == linkMat) {
             plugin.getAnchorSelectionMode().put(player.getUniqueId(), guiAnchor.getId());
-            player.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.link-start")));
+            player.sendMessage(plugin.message("link-start"));
             player.closeInventory();
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (plugin.getAnchorSelectionMode().remove(player.getUniqueId()) != null) {
-                    player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&7&l« &c&lSH &8&l» &7La tentative de liaison a expiré."));
+                    player.sendMessage(plugin.message("link-expired"));
                     plugin.playSound(player, "sounds.link-expired");
                 }
             }, 200L);
@@ -802,20 +983,17 @@ class AnchorListener implements Listener {
             if (linkedId != null) {
                 plugin.getLinkedAnchors().remove(linkedId);
                 plugin.getLinkedAnchors().remove(guiAnchor.getId());
-                player.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.anchor-unlinked")));
+                player.sendMessage(plugin.message("anchor-unlinked"));
                 plugin.playSound(player, "sounds.link-deleted");
             } else {
-                player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&7&l« &c&lSH &8&l» &7Cette ancre n'est pas liée."));
+                player.sendMessage(plugin.message("not-linked"));
             }
             player.closeInventory();
 
         } else if (plugin.isSsbHookEnabled() && (clicked.getType() == accessPublicMat || clicked.getType() == accessIslandMat)) {
             guiAnchor.setIslandOnly(!guiAnchor.isIslandOnly());
-            String status = guiAnchor.isIslandOnly() ?
-                config.getString("messages.status-island") :
-                config.getString("messages.status-public");
-            String message = config.getString("messages.anchor-access-changed").replace("%status%", status);
-            player.sendMessage(ChatColor.translateAlternateColorCodes('&', message));
+            String status = plugin.message(guiAnchor.isIslandOnly() ? "status-island" : "status-public");
+            player.sendMessage(plugin.message("anchor-access-changed", "%status%", status));
             plugin.playSound(player, "sounds.toggle-access");
             plugin.openAnchorGui(player, guiAnchor);
 
@@ -853,7 +1031,7 @@ class AnchorListener implements Listener {
             Player breaker = event.getPlayer();
             FileConfiguration config = plugin.getPluginConfig();
             if (breaker != null)
-                breaker.sendMessage(ChatColor.translateAlternateColorCodes('&', config.getString("messages.anchor-broken")));
+                breaker.sendMessage(plugin.message("anchor-broken"));
         }
     }
 
