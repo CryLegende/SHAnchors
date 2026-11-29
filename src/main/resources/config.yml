@@ -114,24 +114,33 @@ gui:
 teleport:
   delay-ms: 500
 
-# Sons du plugin
+# Sons du plugin (nom du son, volume, hauteur). Un son vide ou "none" = pas de son. Tous sont entendus par le joueur seul.
 sounds:
+  # Deux ancres viennent d'être liées
   link-performed:
     sound: "ENTITY_EXPERIENCE_ORB_PICKUP"
-    volume: 1.0
+    volume: 0.35
     pitch: 1.2
+  # Le temps pour cliquer sur la deuxième ancre est écoulé
   link-expired:
-    sound: "ENTITY_ITEM_BREAK"
-    volume: 1.0
-    pitch: 1.0
+    sound: "BLOCK_NOTE_BLOCK_HARP"
+    volume: 0.5
+    pitch: 1.2
+  # La liaison de l'ancre vient d'être supprimée
   link-deleted:
-    sound: "BLOCK_ANVIL_LAND"
-    volume: 1.0
-    pitch: 0.8
+    sound: "ENTITY_EXPERIENCE_ORB_PICKUP"
+    volume: 0.35
+    pitch: 1.2
+  # Changement d'accès ou d'orientation dans le menu de l'ancre
   toggle-access:
     sound: "UI_BUTTON_CLICK"
-    volume: 0.8
-    pitch: 1.5
+    volume: 0.25
+    pitch: 1.0
+  # Le joueur traverse l'ancre : au départ puis à l'arrivée
+  teleport:
+    sound: "ENTITY_ENDERMAN_TELEPORT"
+    volume: 0.3
+    pitch: 1.0
 
 # Mode réseau. Actif seulement si SHSkyBridge est installé (plusieurs serveurs se partagent les îles) et 'actif' vaut
 # true. Chaque serveur ne vérifie et ne nettoie que les ancres des îles qu'il héberge, et une liaison n'est jamais

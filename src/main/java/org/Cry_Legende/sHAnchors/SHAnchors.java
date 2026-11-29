@@ -618,14 +618,21 @@ public class SHAnchors extends JavaPlugin {
     }
 
     public void playSound(Player player, String configKey) {
+        playSound(player, configKey, player.getLocation());
+    }
+
+    /** Son de config.yml entendu par ce seul joueur. Son vide ou "none" : silence. */
+    public void playSound(Player player, String configKey, Location where) {
         ConfigurationSection sec = config.getConfigurationSection(configKey);
         if (sec == null) return;
+        String raw = sec.getString("sound");
+        if (raw == null || raw.isBlank() || raw.trim().equalsIgnoreCase("none")) return;
         try {
-            Sound sound = sound(sec.getString("sound"));
-            if (sound == null) throw new IllegalArgumentException(sec.getString("sound"));
+            Sound sound = sound(raw);
+            if (sound == null) throw new IllegalArgumentException(raw);
             float volume = (float) sec.getDouble("volume", 1.0);
             float pitch = (float) sec.getDouble("pitch", 1.0);
-            player.playSound(player.getLocation(), sound, volume, pitch);
+            player.playSound(where, sound, volume, pitch);
         } catch (Exception e) {
             getLogger().warning("Son invalide dans config.yml pour la clé: " + configKey);
         }
@@ -1039,7 +1046,7 @@ class AnchorListener implements Listener {
         World world = location.getWorld();
         if (world != null) {
             world.spawnParticle(Particle.PORTAL, location.clone().add(0, 0.5, 0), 50, 0.5, 0.5, 0.5, 0.5);
-            world.playSound(location, Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 1.2f);
+            plugin.playSound(player, "sounds.teleport", location);
         }
     }
 }
