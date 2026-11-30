@@ -33,17 +33,17 @@ Avec **SHSkyBridge** installé (plusieurs serveurs se partagent les îles, chacu
 - une liaison n'est jamais supprimée parce que sa destination est inconnue ici ou sur une île hébergée ailleurs : s'accroupir sur l'ancre
   téléporte vers la destination, et SHSkyBridge envoie le joueur sur le serveur de l'île.
 
-Sans SHSkyBridge, ou sans la clé `reseau`, le plugin se comporte comme avant.
+Sans SHSkyBridge, ou sans la clé `reseau`, le plugin se comporte comme sur un serveur seul.
 
 ## Commandes
 
-| Commande | Description | Permission |
-|---|---|---|
-| `/shanchors give <joueur> [quantité]` | Donne des ancres de téléportation. | `shanchors.admin.give` |
-| `/shanchors reload` | Recharge `config.yml` et `messages.yml`. Un fichier illisible ne change rien : le message donne le fichier et l'erreur. La section `reseau` demande un redémarrage, `anchors.yml` n'est jamais touché. | `shanchors.admin.reload` |
-| `/shanchors info` | Affiche l'état de l'ancre regardée : position, accès, orientation, liaison. Joueur seulement. | `shanchors.admin.info` |
+| Commande | Alias | Description | Permission |
+|---|---|---|---|
+| `/shanchors give <joueur> [quantité]` | — | Donne des ancres de téléportation. | `shanchors.admin.give` |
+| `/shanchors reload` | — | Recharge `config.yml` et `messages.yml`. Un fichier illisible ne change rien : le message donne le fichier et l'erreur. La section `reseau` demande un redémarrage, `anchors.yml` n'est jamais touché. | `shanchors.admin.reload` |
+| `/shanchors info` | — | Affiche l'état de l'ancre regardée : position, accès, orientation, liaison. Joueur seulement. | `shanchors.admin.info` |
 
-`/shanchors` n'a pas d'alias. Sans argument, il rappelle les sous-commandes que l'on a le droit d'utiliser. `give` et `reload` marchent depuis la console.
+Sans argument, `/shanchors` rappelle les sous-commandes que l'on a le droit d'utiliser. `give` et `reload` marchent depuis la console.
 
 ## Permissions
 
