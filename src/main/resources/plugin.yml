@@ -2,7 +2,7 @@ name: ShAnchors
 version: '${project.version}'
 main: org.Cry_Legende.sHAnchors.SHAnchors
 api-version: '1.20'
-description: Ancres de téléportation à poser et à lier entre elles : s'accroupir sur une ancre téléporte à l'autre.
+description: "Ancres de téléportation à poser et à lier entre elles : s'accroupir sur une ancre téléporte à l'autre."
 author: Cry_Legende
 # SHSkyBridge est facultatif : sans lui, le plugin se comporte comme sur un serveur seul.
 softdepend: [SuperiorSkyblock2, SHSkyBridge]
