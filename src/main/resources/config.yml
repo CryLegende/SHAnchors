@@ -35,6 +35,8 @@ anchor:
 # Configuration du menu (GUI)
 gui:
   title: "&8Gestion de l'ancre"
+  # Nombre de lignes du menu (1 à 6, 9 cases par ligne).
+  rows: 3
   filler-item:
     material: "GRAY_STAINED_GLASS_PANE"
     name: " "
@@ -113,6 +115,28 @@ gui:
 # Options de téléportation
 teleport:
   delay-ms: 500
+  # Particule jouée au départ et à l'arrivée du joueur, et nombre de particules.
+  particle: "PORTAL"
+  particle-amount: 50
+
+# Temps laissé pour cliquer sur la deuxième ancre après « Lier cette ancre », en secondes.
+link-timeout-seconds: 10
+
+# Particule colorée au-dessus des ancres liées, vue par les joueurs proches.
+particles:
+  # Intervalle entre deux particules, en ticks (20 = 1 seconde). Demande un redémarrage.
+  interval-ticks: 20
+  # Distance de l'ancre (en blocs) en deçà de laquelle un joueur fait apparaître la particule.
+  radius: 16
+  # Taille de la particule.
+  size: 1.0
+  # Couleur (RRGGBB en hexadécimal) d'une ancre ouverte à tous, puis d'une ancre réservée aux membres de l'île.
+  color-public: "800080"
+  color-island: "FF0000"
+
+# Toutes les N minutes : sauvegarde d'anchors.yml et retrait des ancres dont le bloc a disparu (chunks chargés
+# seulement). Demande un redémarrage.
+autosave-minutes: 30
 
 # Sons du plugin (nom du son, volume, hauteur). Un son vide ou "none" = pas de son. Tous sont entendus par le joueur seul.
 sounds:

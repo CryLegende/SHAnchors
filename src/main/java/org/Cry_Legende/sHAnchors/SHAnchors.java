@@ -16,6 +16,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -69,8 +70,12 @@ public class SHAnchors extends JavaPlugin {
     private long saveSequence;
     private long writtenSequence;
 
-    private static final Particle.DustOptions PARTICLE_PUBLIC = new Particle.DustOptions(Color.PURPLE, 1.0f);
-    private static final Particle.DustOptions PARTICLE_ISLAND_ONLY = new Particle.DustOptions(Color.RED, 1.0f);
+    // Particule des ancres liées (section particles), relue par /shanchors reload
+    private Particle.DustOptions particlePublic = new Particle.DustOptions(Color.PURPLE, 1.0f);
+    private Particle.DustOptions particleIslandOnly = new Particle.DustOptions(Color.RED, 1.0f);
+    private double particleRadius = 16;
+    // Noms de config.yml déjà résolus (blocs, sons, particules) : un nom inconnu n'est signalé qu'une fois par chargement
+    private final Map<String, Optional<?>> names = new HashMap<>();
 
     private boolean ssbHookEnabled = false;
     // Non nul seulement avec SHSkyBridge (plusieurs serveurs se partagent les îles) : les ancres d'une île hébergée
@@ -82,8 +87,14 @@ public class SHAnchors extends JavaPlugin {
     @Override
     public void onEnable() {
         instance = this;
-        saveDefaultConfig();
-        config = getConfig();
+        try {
+            config = FichierConfig.charger(this, "config.yml");
+        } catch (IOException | InvalidConfigurationException e) {
+            // Jamais réécrit : le fichier du serveur reste tel quel, les valeurs du jar servent en attendant
+            getLogger().severe("config.yml illisible (" + detail(e) + "), valeurs du jar utilisées. Corrigez le fichier puis faites /shanchors reload.");
+            config = jarConfig("config.yml");
+        }
+        applySettings();
         try {
             messages = readMessages(config);
         } catch (IOException | InvalidConfigurationException e) {
@@ -120,15 +131,15 @@ public class SHAnchors extends JavaPlugin {
                 if (!linkedAnchors.containsKey(anchor.getId())) continue;
                 if (loc.getBlock().getType() != Material.RESPAWN_ANCHOR) continue;
 
-                if (!world.getNearbyPlayers(loc, 16, 16, 16).isEmpty()) {
+                if (!world.getNearbyPlayers(loc, particleRadius, particleRadius, particleRadius).isEmpty()) {
                     Location particleLoc = loc.clone().add(0.5, 1.2, 0.5);
-                    Particle.DustOptions dustOptions = anchor.isIslandOnly() ? PARTICLE_ISLAND_ONLY : PARTICLE_PUBLIC;
+                    Particle.DustOptions dustOptions = anchor.isIslandOnly() ? particleIslandOnly : particlePublic;
                     world.spawnParticle(Particle.DUST, particleLoc, 1, 0, 0, 0, 0, dustOptions);
                 }
             }
-        }, 0L, 20L);
+        }, 0L, Math.max(1L, config.getLong("particles.interval-ticks")));
 
-        long cleanupIntervalTicks = 20L * 60 * 30;
+        long cleanupIntervalTicks = 20L * 60 * Math.max(1L, config.getLong("autosave-minutes"));
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             cleanupOrphanedAnchorsLightweight();
             // Sauvegarde régulière : un arrêt brutal du serveur ne perd plus les ancres posées depuis le démarrage
@@ -182,7 +193,8 @@ public class SHAnchors extends JavaPlugin {
 
     /** Texte de messages.yml, couleurs appliquées. Les placeholders sont passés par paires : "%player%", "Steve". */
     public String message(String key, String... placeholders) {
-        String text = messages.getString(key, key);
+        String text = messages.getString(key);
+        if (text == null) text = key;
         for (int i = 0; i + 1 < placeholders.length; i += 2) {
             text = text.replace(placeholders[i], placeholders[i + 1]);
         }
@@ -190,7 +202,11 @@ public class SHAnchors extends JavaPlugin {
     }
 
     private YamlConfiguration jarMessages() {
-        try (Reader reader = new InputStreamReader(Objects.requireNonNull(getResource("messages.yml")), StandardCharsets.UTF_8)) {
+        return jarConfig("messages.yml");
+    }
+
+    private YamlConfiguration jarConfig(String name) {
+        try (Reader reader = new InputStreamReader(Objects.requireNonNull(getResource(name)), StandardCharsets.UTF_8)) {
             return YamlConfiguration.loadConfiguration(reader);
         } catch (IOException | RuntimeException e) {
             return new YamlConfiguration();
@@ -198,8 +214,9 @@ public class SHAnchors extends JavaPlugin {
     }
 
     /**
-     * messages.yml du serveur, complété par les valeurs du jar. S'il n'existe pas, il est créé à partir de la section
-     * 'messages' de config.yml (textes du serveur conservés) puis de celles du jar ; cette section n'est plus lue ensuite.
+     * messages.yml du serveur, complété par les textes nouveaux du jar. S'il n'existe pas, il est créé à partir de la
+     * section 'messages' de config.yml (textes du serveur conservés) puis de celles du jar ; cette section n'est plus lue
+     * ensuite.
      */
     private YamlConfiguration readMessages(FileConfiguration source) throws IOException, InvalidConfigurationException {
         File file = new File(getDataFolder(), "messages.yml");
@@ -222,10 +239,7 @@ public class SHAnchors extends JavaPlugin {
             getDataFolder().mkdirs();
             created.save(file);
         }
-        YamlConfiguration loaded = new YamlConfiguration();
-        loaded.load(file);
-        loaded.setDefaults(defaults);
-        return loaded;
+        return FichierConfig.charger(this, "messages.yml");
     }
 
     /**
@@ -235,26 +249,58 @@ public class SHAnchors extends JavaPlugin {
      * @return null si tout est rechargé, sinon « fichier : erreur »
      */
     public String reloadFiles() {
-        YamlConfiguration fresh = new YamlConfiguration();
+        YamlConfiguration fresh;
         try {
-            fresh.load(new File(getDataFolder(), "config.yml"));
-        } catch (IOException | InvalidConfigurationException e) {
+            fresh = FichierConfig.charger(this, "config.yml");
+        } catch (IOException e) {
             return "config.yml : " + detail(e);
-        }
-        try (Reader reader = new InputStreamReader(Objects.requireNonNull(getResource("config.yml")), StandardCharsets.UTF_8)) {
-            fresh.setDefaults(YamlConfiguration.loadConfiguration(reader));
-        } catch (IOException | RuntimeException ignored) {
-            // sans valeurs du jar, les valeurs par défaut du code s'appliquent
+        } catch (InvalidConfigurationException e) {
+            return detail(e);
         }
         YamlConfiguration freshMessages;
         try {
             freshMessages = readMessages(fresh);
-        } catch (IOException | InvalidConfigurationException e) {
+        } catch (IOException e) {
             return "messages.yml : " + detail(e);
+        } catch (InvalidConfigurationException e) {
+            return detail(e);
         }
         config = fresh;
         messages = freshMessages;
+        applySettings();
         return null;
+    }
+
+    /** Réglages tirés de config.yml une fois par chargement : particule des ancres liées, noms à résoudre. */
+    private void applySettings() {
+        names.clear();
+        float size = (float) config.getDouble("particles.size");
+        particlePublic = new Particle.DustOptions(color("particles.color-public", Color.PURPLE), size);
+        particleIslandOnly = new Particle.DustOptions(color("particles.color-island", Color.RED), size);
+        particleRadius = config.getDouble("particles.radius");
+    }
+
+    /** Couleur RRGGBB en hexadécimal (avec ou sans #) ; une valeur illisible garde la couleur d'origine. */
+    private Color color(String path, Color fallback) {
+        String raw = String.valueOf(config.getString(path)).strip();
+        try {
+            return Color.fromRGB(Integer.parseInt(raw.startsWith("#") ? raw.substring(1) : raw, 16));
+        } catch (IllegalArgumentException e) {
+            getLogger().warning("config.yml " + path + " : couleur illisible « " + raw + " » (attendu RRGGBB), couleur d'origine utilisée.");
+            return fallback;
+        }
+    }
+
+    /** Bloc ou objet nommé à {@code path} dans config.yml, null si le nom est inconnu (signalé une fois). */
+    public Material material(String path) {
+        return (Material) names.computeIfAbsent(path,
+            p -> Optional.ofNullable(NomsJeu.materiau(config.getString(p), getLogger(), "config.yml " + p))).orElse(null);
+    }
+
+    /** Particule nommée à {@code path} dans config.yml, null si le nom est inconnu (signalé une fois). */
+    public Particle particle(String path) {
+        return (Particle) names.computeIfAbsent(path,
+            p -> Optional.ofNullable(NomsJeu.particule(config.getString(p), getLogger(), "config.yml " + p))).orElse(null);
     }
 
     /** Erreur de lecture sur une seule ligne, sans code couleur. */
@@ -338,20 +384,23 @@ public class SHAnchors extends JavaPlugin {
 
     public void openAnchorGui(Player player, TeleportAnchor anchor) {
         String guiTitle = ChatColor.translateAlternateColorCodes('&', config.getString("gui.title", "&8Gestion de l'Ancre"));
-        Inventory gui = Bukkit.createInventory(new AnchorInventoryHolder(anchor), 27, guiTitle);
+        int rows = Math.clamp(config.getInt("gui.rows"), 1, 6);
+        Inventory gui = Bukkit.createInventory(new AnchorInventoryHolder(anchor), rows * 9, guiTitle);
 
         UUID linkedId = linkedAnchors.get(anchor.getId());
 
         String linkBtnKey = linkedId != null ? "gui.unlink-item" : "gui.link-item";
-        Material linkBtnMaterial = Material.valueOf(config.getString(linkBtnKey + ".material").toUpperCase());
-        ItemStack linkBtnItem = createGuiItem(linkBtnMaterial, config.getString(linkBtnKey + ".name"), config.getStringList(linkBtnKey + ".lore"));
-        gui.setItem(config.getInt("gui.slots.link", 15), linkBtnItem);
+        Material linkBtnMaterial = material(linkBtnKey + ".material");
+        if (linkBtnMaterial != null) {
+            ItemStack linkBtnItem = createGuiItem(linkBtnMaterial, config.getString(linkBtnKey + ".name"), config.getStringList(linkBtnKey + ".lore"));
+            gui.setItem(config.getInt("gui.slots.link", 15), linkBtnItem);
+        }
 
         if (linkedId != null) {
             TeleportAnchor linkedAnchor = anchors.get(linkedId);
-            if (linkedAnchor != null) {
+            Material matLinked = material("gui.linked-anchor-item.material");
+            if (linkedAnchor != null && matLinked != null) {
                 Location loc = linkedAnchor.getLocation();
-                Material matLinked = Material.valueOf(config.getString("gui.linked-anchor-item.material").toUpperCase());
                 ItemStack linkedItem = createGuiItem(matLinked,
                     config.getString("gui.linked-anchor-item.name"),
                     config.getStringList("gui.linked-anchor-item.lore"),
@@ -365,24 +414,30 @@ public class SHAnchors extends JavaPlugin {
 
         if (ssbHookEnabled) {
             String accessBtnKey = anchor.isIslandOnly() ? "gui.access-public-item" : "gui.access-island-item";
-            Material accessBtnMaterial = Material.valueOf(config.getString(accessBtnKey + ".material").toUpperCase());
-            ItemStack accessBtnItem = createGuiItem(accessBtnMaterial, config.getString(accessBtnKey + ".name"), config.getStringList(accessBtnKey + ".lore"));
-            gui.setItem(config.getInt("gui.slots.access", 11), accessBtnItem);
+            Material accessBtnMaterial = material(accessBtnKey + ".material");
+            if (accessBtnMaterial != null) {
+                ItemStack accessBtnItem = createGuiItem(accessBtnMaterial, config.getString(accessBtnKey + ".name"), config.getStringList(accessBtnKey + ".lore"));
+                gui.setItem(config.getInt("gui.slots.access", 11), accessBtnItem);
+            }
         }
 
         String orientName = config.getString("gui.orientation-item.states." + anchor.getOrientation().name(), anchor.getOrientation().name());
-        Material orientMat = Material.valueOf(config.getString("gui.orientation-item.material", "COMPASS").toUpperCase());
-        ItemStack orientItem = createGuiItem(orientMat,
-            config.getString("gui.orientation-item.name"),
-            config.getStringList("gui.orientation-item.lore"),
-            "%orientation%", orientName);
-        gui.setItem(config.getInt("gui.slots.orientation", 17), orientItem);
+        Material orientMat = material("gui.orientation-item.material");
+        if (orientMat != null) {
+            ItemStack orientItem = createGuiItem(orientMat,
+                config.getString("gui.orientation-item.name"),
+                config.getStringList("gui.orientation-item.lore"),
+                "%orientation%", orientName);
+            gui.setItem(config.getInt("gui.slots.orientation", 17), orientItem);
+        }
 
-        Material fillerMat = Material.valueOf(config.getString("gui.filler-item.material").toUpperCase());
-        ItemStack fillerItem = createGuiItem(fillerMat, config.getString("gui.filler-item.name"), Collections.emptyList());
-        for (int i = 0; i < gui.getSize(); i++) {
-            if (gui.getItem(i) == null) {
-                gui.setItem(i, fillerItem);
+        Material fillerMat = material("gui.filler-item.material");
+        if (fillerMat != null) {
+            ItemStack fillerItem = createGuiItem(fillerMat, config.getString("gui.filler-item.name"), Collections.emptyList());
+            for (int i = 0; i < gui.getSize(); i++) {
+                if (gui.getItem(i) == null) {
+                    gui.setItem(i, fillerItem);
+                }
             }
         }
 
@@ -600,42 +655,25 @@ public class SHAnchors extends JavaPlugin {
         }
     }
 
-    /**
-     * Son lu en config : ancien nom (ENTITY_PLAYER_LEVELUP) ou clé (minecraft:entity.player.levelup).
-     */
-    static Sound sound(String raw) {
-        if (raw == null || raw.isBlank()) return null;
-        String s = raw.trim();
-        if (s.indexOf(':') >= 0 || s.indexOf('.') >= 0) {
-            NamespacedKey key = NamespacedKey.fromString(s.toLowerCase(Locale.ROOT));
-            return key == null ? null : Registry.SOUND_EVENT.get(key);
-        }
-        try {
-            return (Sound) Sound.class.getField(s.toUpperCase(Locale.ROOT)).get(null);
-        } catch (ReflectiveOperationException | ClassCastException e) {
-            return null;
-        }
-    }
-
     public void playSound(Player player, String configKey) {
         playSound(player, configKey, player.getLocation());
     }
 
-    /** Son de config.yml entendu par ce seul joueur. Son vide ou "none" : silence. */
+    /**
+     * Son de config.yml entendu par ce seul joueur : ancien nom (ENTITY_PLAYER_LEVELUP) ou clé
+     * (minecraft:entity.player.levelup). Son vide ou "none" : silence ; nom inconnu : silence, signalé une fois.
+     */
     public void playSound(Player player, String configKey, Location where) {
         ConfigurationSection sec = config.getConfigurationSection(configKey);
         if (sec == null) return;
         String raw = sec.getString("sound");
         if (raw == null || raw.isBlank() || raw.trim().equalsIgnoreCase("none")) return;
-        try {
-            Sound sound = sound(raw);
-            if (sound == null) throw new IllegalArgumentException(raw);
-            float volume = (float) sec.getDouble("volume", 1.0);
-            float pitch = (float) sec.getDouble("pitch", 1.0);
-            player.playSound(where, sound, volume, pitch);
-        } catch (Exception e) {
-            getLogger().warning("Son invalide dans config.yml pour la clé: " + configKey);
-        }
+        Sound sound = (Sound) names.computeIfAbsent(configKey + ".sound",
+            p -> Optional.ofNullable(NomsJeu.son(raw, getLogger(), "config.yml " + p))).orElse(null);
+        if (sound == null) return;
+        float volume = (float) sec.getDouble("volume", 1.0);
+        float pitch = (float) sec.getDouble("pitch", 1.0);
+        player.playSound(where, sound, volume, pitch);
     }
 }
 
@@ -845,7 +883,7 @@ class AnchorListener implements Listener {
                 return;
             }
         }
-        if (event.isCancelled()) return;
+        if (event.useInteractedBlock() == Event.Result.DENY) return;
 
         if (plugin.getAnchorSelectionMode().containsKey(player.getUniqueId())) {
             UUID firstAnchorId = plugin.getAnchorSelectionMode().get(player.getUniqueId());
@@ -968,11 +1006,11 @@ class AnchorListener implements Listener {
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || clicked.getType() == Material.AIR) return;
 
-        Material linkMat = Material.valueOf(config.getString("gui.link-item.material", "END_CRYSTAL").toUpperCase());
-        Material unlinkMat = Material.valueOf(config.getString("gui.unlink-item.material", "BARRIER").toUpperCase());
-        Material accessPublicMat = Material.valueOf(config.getString("gui.access-public-item.material", "PLAYER_HEAD").toUpperCase());
-        Material accessIslandMat = Material.valueOf(config.getString("gui.access-island-item.material", "IRON_DOOR").toUpperCase());
-        Material orientationMat = Material.valueOf(config.getString("gui.orientation-item.material", "COMPASS").toUpperCase());
+        Material linkMat = plugin.material("gui.link-item.material");
+        Material unlinkMat = plugin.material("gui.unlink-item.material");
+        Material accessPublicMat = plugin.material("gui.access-public-item.material");
+        Material accessIslandMat = plugin.material("gui.access-island-item.material");
+        Material orientationMat = plugin.material("gui.orientation-item.material");
 
         if (clicked.getType() == linkMat) {
             plugin.getAnchorSelectionMode().put(player.getUniqueId(), guiAnchor.getId());
@@ -983,7 +1021,7 @@ class AnchorListener implements Listener {
                     player.sendMessage(plugin.message("link-expired"));
                     plugin.playSound(player, "sounds.link-expired");
                 }
-            }, 200L);
+            }, 20L * Math.max(1L, config.getLong("link-timeout-seconds")));
 
         } else if (clicked.getType() == unlinkMat) {
             UUID linkedId = plugin.getLinkedAnchors().get(guiAnchor.getId());
@@ -1045,7 +1083,12 @@ class AnchorListener implements Listener {
     private void playTeleportEffects(Player player, Location location) {
         World world = location.getWorld();
         if (world != null) {
-            world.spawnParticle(Particle.PORTAL, location.clone().add(0, 0.5, 0), 50, 0.5, 0.5, 0.5, 0.5);
+            Particle particle = plugin.particle("teleport.particle");
+            // Une particule qui demande des données (couleur, bloc…) n'a rien pour s'afficher ici
+            if (particle != null && particle.getDataType() == Void.class) {
+                world.spawnParticle(particle, location.clone().add(0, 0.5, 0),
+                    plugin.getPluginConfig().getInt("teleport.particle-amount"), 0.5, 0.5, 0.5, 0.5);
+            }
             plugin.playSound(player, "sounds.teleport", location);
         }
     }
