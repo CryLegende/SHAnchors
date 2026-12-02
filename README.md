@@ -2,9 +2,9 @@
 
 <img src="assets/logo.png" alt="SkyHand" width="140">
 
-# ShAnchors
+# SHAnchors
 
-*Ancres de téléportation à poser et à lier entre elles : s'accroupir sur une ancre téléporte à l'autre.*
+*Ancres de téléportation à poser sur son île et à lier entre elles : s'accroupir sur une ancre téléporte à l'autre.*
 
 <img src="https://img.shields.io/badge/Paper-26.3-f2a900?style=for-the-badge" alt="Paper 26.3"> <img src="https://img.shields.io/badge/Java-25-e76f00?style=for-the-badge" alt="Java 25"> <img src="https://img.shields.io/badge/SkyHand-Opale-3aa655?style=for-the-badge" alt="SkyHand Opale">
 
@@ -14,13 +14,45 @@
 
 ## Présentation
 
-Ancres de téléportation à poser et à lier entre elles : s'accroupir sur une ancre téléporte à l'autre.
+Les joueurs posent des ancres de téléportation sur leur île et les lient deux par deux. S'accroupir sur une ancre liée
+téléporte sur l'autre, tourné dans la direction choisie pour l'arrivée.
 
 Utilisé sur : **Opale**.
 
+## Le menu d'une ancre
+
+Un clic droit sur une ancre ouvre son menu (membres de l'île seulement). Les boutons se reconnaissent à leur case, un
+réglage changé met le menu à jour sans le fermer :
+
+- **Liaison** : ouvre la liste des autres ancres de l'île (libres d'abord, de la plus proche à la plus lointaine), un clic
+  lie les deux ancres. Une ancre déjà liée montre son ancre d'arrivée et un bouton **Délier**.
+- **Accès aux visiteurs** : interrupteur vert (les visiteurs de l'île peuvent l'utiliser) ou rouge (membres seulement).
+- **Orientation à l'arrivée** : direction du joueur, nord, est, sud, ouest au clic gauche ; clic droit pour garder
+  exactement la direction dans laquelle on regarde.
+- **Nom** : saisi dans une fenêtre native (clients 1.21.6 et plus, le joueur est aveuglé pendant la saisie) ou dans le
+  chat pour les clients plus anciens. Il s'affiche à l'arrivée, dans le menu et dans la liste.
+
+## Téléportation
+
+- Le chunk d'arrivée est chargé sans bloquer le serveur, puis l'arrivée est vérifiée : une ancre d'arrivée disparue
+  supprime la liaison, une sortie bouchée (bloc plein ou lave au-dessus) refuse la téléportation. Un tapis ou une dalle
+  posés sur l'ancre sont acceptés, le joueur arrive dessus.
+- L'arrivée s'affiche au-dessus de la barre d'objets (« → nom »), sans message dans le chat. Un joueur qui monte sur une
+  ancre liée voit pendant quelques secondes « Accroupissez-vous pour aller à … ».
+- La particule colorée des ancres liées n'est envoyée qu'aux joueurs proches : le travail suit le nombre de joueurs en
+  ligne, pas le nombre d'ancres posées.
+
+## Données
+
+Les ancres sont dans `anchors.yml`, réécrit hors du fil du serveur quelques secondes après chaque changement. Une entrée
+dont le monde n'est pas chargé (ou illisible) est gardée telle quelle. Une ancre dont le bloc a disparu (chunk chargé) est
+retirée régulièrement, sans charger de chunk. L'objet ancre porte une marque du plugin ; une ancre de réapparition avec
+Solidité et une description est aussi reconnue.
+
 ## Dépendances
 
-- Optionnelles : `SuperiorSkyblock2` (ancres réservées aux membres de l'île), `SHSkyBridge` (mode réseau)
+- Optionnelles : `SuperiorSkyblock2` (ancres limitées aux îles, accès des visiteurs), `SHSkyBridge` (mode réseau),
+  `ViaVersion` (version du client pour la fenêtre du nom)
 
 ## Mode réseau
 
@@ -39,9 +71,9 @@ Sans SHSkyBridge, ou sans la clé `reseau`, le plugin se comporte comme sur un s
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
-| `/shanchors give <joueur> [quantité]` | — | Donne des ancres de téléportation. | `shanchors.admin.give` |
+| `/shanchors give <joueur> [quantité]` | — | Donne des ancres de téléportation (dans l'inventaire, le reste posé sur le joueur comme `/give`). | `shanchors.admin.give` |
 | `/shanchors reload` | — | Recharge `config.yml` et `messages.yml`. Un fichier illisible ne change rien : le message donne le fichier et l'erreur. La section `reseau` demande un redémarrage, `anchors.yml` n'est jamais touché. | `shanchors.admin.reload` |
-| `/shanchors info` | — | Affiche l'état de l'ancre regardée : position, accès, orientation, liaison. Joueur seulement. | `shanchors.admin.info` |
+| `/shanchors info` | — | Affiche l'état de l'ancre regardée : nom, position, accès, orientation, liaison. Joueur seulement. | `shanchors.admin.info` |
 
 Sans argument, `/shanchors` rappelle les sous-commandes que l'on a le droit d'utiliser. `give` et `reload` marchent depuis la console.
 
@@ -53,19 +85,17 @@ Sans argument, `/shanchors` rappelle les sous-commandes que l'on a le droit d'ut
 | `shanchors.admin.give` | `/shanchors give`. | `op` |
 | `shanchors.admin.reload` | `/shanchors reload`. | `op` |
 | `shanchors.admin.info` | `/shanchors info`. | `op` |
-| `shanchors.bypass` | Poser et utiliser une ancre hors de son île. | `op` |
+| `shanchors.bypass` | Poser, régler et utiliser une ancre hors de son île. | `op` |
 
 ## Configuration
 
 Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'ouvrir :
 
 <pre>
-plugins/ShAnchors/
-├── <a href="src/main/resources/config.yml">config.yml</a>     item de l'ancre, menu, sons, délai de téléportation, mode réseau
-└── <a href="src/main/resources/messages.yml">messages.yml</a>   messages du plugin
+plugins/SHAnchors/
+├── <a href="src/main/resources/config.yml">config.yml</a>     objet ancre, noms, fenêtre de saisie, menu, liste, téléportation, particules, sons, mode réseau
+└── <a href="src/main/resources/messages.yml">messages.yml</a>   messages du plugin et textes de la fenêtre du nom
 </pre>
-
-Au premier démarrage, `messages.yml` est créé à partir de la section `messages` de l'ancien `config.yml` si elle existe, puis complété par les valeurs du jar. Cette section n'est plus lue ensuite.
 
 ## Compilation
 

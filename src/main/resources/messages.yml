@@ -1,43 +1,68 @@
 # Messages de SHAnchors. Couleurs avec &. Un message vide n'est pas envoyé.
-# Placeholders : %player%, %amount%, %status%, %commands%, %error%, %world%, %x%, %y%, %z%, %orientation%.
+# Placeholders : %nom% (nom de l'ancre, ou « unnamed » si elle n'en a pas), %player%, %amount%, %commands%, %error%,
+# %world%, %x%, %y%, %z%, %orientation%, %mot%.
+# teleported et hint s'affichent au-dessus de la barre d'objets, les autres dans le chat.
 
-player-only: "&7&l« &c&lSH &8&l» &7Cette commande ne peut être utilisée que par un joueur."
-no-permission: "&7&l« &c&lSH &8&l» &7Vous n'avez pas la permission d'utiliser cette commande."
-specify-player: "&7&l« &c&lSH &8&l» &7Veuillez spécifier un joueur."
-player-not-found: "&7&l« &c&lSH &8&l» &7Joueur introuvable."
-invalid-amount: "&7&l« &c&lSH &8&l» &7Quantité invalide."
-anchor-given: "&7&l« &a&lSH &8&l» &7Vous avez donné &e%amount% &7ancre(s) à &e%player%&7."
-anchor-placed: "&7&l« &a&lSH &8&l» &7Ancre placée! Clic-droit pour la configurer."
-anchor-broken: "&7&l« &c&lSH &8&l» &7Ancre détruite."
-anchor-linked: "&7&l« &a&lSH &8&l» &7Ancre liée avec succès!"
-anchor-unlinked: "&7&l« &c&lSH &8&l» &7Liaison d'ancre supprimée."
-already-linked: "&7&l« &c&lSH &8&l» &7Cette ancre est déjà liée."
-no-anchor-selected: "&7&l« &c&lSH &8&l» &7Vous devez d'abord sélectionner une ancre à lier."
-cant-link-same: "&7&l« &c&lSH &8&l» &7Vous ne pouvez pas lier une ancre à elle-même."
-teleported: "&7&l« &a&lSH &8&l» &7Vous avez été téléporté!"
-link-start: "&7&l« &a&lSH &8&l» &7Cliquez sur l'autre ancre pour établir la connexion."
-not-on-island: "&7&l« &c&lSH &8&l» &7Vous ne pouvez placer des ancres que sur votre île."
-cannot-use-restricted-anchor: "&7&l« &c&lSH &8&l» &7Cette ancre est restreinte aux membres de l'île."
-anchor-access-changed: "&7&l« &a&lSH &8&l» &7Accès à l'ancre changé en: &e%status%"
-status-public: "Tout le monde"
-status-island: "Membres de l'île"
-link-expired: "&7&l« &c&lSH &8&l» &7La tentative de liaison a expiré."
-not-linked: "&7&l« &c&lSH &8&l» &7Cette ancre n'est pas liée."
-teleport-failed: "&7&l« &c&lSH &8&l» &cLa téléportation a échoué."
+# Nom affiché d'une ancre qui n'en a pas, et d'une ancre d'un monde pas chargé ou d'un autre serveur
+unnamed: "Ancre %x% %y% %z%"
+unknown-anchor: "Ancre lointaine"
+
+# Pose, casse, liaison
+anchor-placed: "&7&l« &a&lSH &8&l» &7Ancre posée. Faites un &aclic droit&7 dessus pour la régler."
+anchor-broken: "&7&l« &e&lSH &8&l» &7Ancre de téléportation &eramassée&7."
+anchor-broken-linked: "&7&l« &e&lSH &8&l» &7Ancre ramassée, sa liaison avec &e%nom%&7 est supprimée."
+not-on-island: "&7&l« &c&lSH &8&l» &7Une ancre se pose seulement sur &cvotre île&7."
+anchor-linked: "&7&l« &a&lSH &8&l» &7Ancre liée à &a%nom%&7. Accroupissez-vous dessus pour y aller."
+anchor-unlinked: "&7&l« &e&lSH &8&l» &7Liaison avec &e%nom%&7 supprimée."
+target-taken: "&7&l« &c&lSH &8&l» &c%nom%&7 vient d'être liée à une autre ancre."
+anchor-gone: "&7&l« &c&lSH &8&l» &7Cette ancre &cn'existe plus&7."
+
+# Téléportation
+teleported: "&d→ &f%nom%"
+hint: "&7Accroupissez-vous pour aller à &d%nom%"
+cannot-use-restricted-anchor: "&7&l« &c&lSH &8&l» &7Cette ancre est réservée aux &cmembres de l'île&7."
+destination-missing: "&7&l« &c&lSH &8&l» &7L'ancre d'arrivée &cn'existe plus&7, la liaison est supprimée."
+exit-blocked: "&7&l« &6&lSH &8&l» &7La sortie de &6%nom%&7 est bouchée. Il faut deux blocs libres au-dessus."
+teleport-failed: "&7&l« &c&lSH &8&l» &7La téléportation a &céchoué&7."
+
+# Nom d'une ancre
+anchor-renamed: "&7&l« &a&lSH &8&l» &7Ancre renommée &a%nom%&7."
+anchor-name-removed: "&7&l« &e&lSH &8&l» &7Nom retiré, l'ancre s'affiche &e%nom%&7."
+rename-chat: "&7&l« &e&lSH &8&l» &7Tapez le nom de l'ancre dans le chat, ou &e%mot%&7 pour ne rien changer."
+rename-cancelled: "&7&l« &e&lSH &8&l» &7Nom de l'ancre &einchangé&7."
+rename-expired: "&7&l« &c&lSH &8&l» &7Cette saisie a &cexpiré&7, rouvrez le menu de l'ancre."
+
+# Fenêtre de saisie du nom (titre sur deux lignes, puis le texte)
+dialog-title:
+  - "&7&l« &d&lSkyHand &8&l»"
+  - "&fNom de l'ancre"
+dialog-text:
+  - "&7Il s'affiche à l'arrivée et dans la liste des ancres de l'île."
+  - "&7Laissez vide pour retirer le nom."
+dialog-field: "Nom"
+dialog-validate: "&aValider"
+dialog-cancel: "&cAnnuler"
 
 # Administration
-admin-usage: "&7&l« &e&lSH &8&l» &7Utilisation : &e/shanchors <%commands%>&7."
-reload-done: "&7&l« &a&lSH &8&l» &7Configuration SHAnchors rechargée. &8(&7la section reseau demande un redémarrage&8)"
-reload-error: "&7&l« &c&lSH &8&l» &cRechargement annulé&7 : &c%error%&7. L'ancienne configuration reste en place."
+player-only: "&7&l« &c&lSH &8&l» &7Cette commande se tape &cen jeu&7."
+no-permission: "&7&l« &c&lSH &8&l» &7Vous n'avez pas la &cpermission&7."
+specify-player: "&7&l« &c&lSH &8&l» &7Tapez &c/shanchors give <joueur> [quantité]&7."
+player-not-found: "&7&l« &c&lSH &8&l» &7Joueur &cintrouvable&7."
+invalid-amount: "&7&l« &c&lSH &8&l» &7Quantité &cinvalide&7 (1 à 2304)."
+anchor-given: "&7&l« &a&lSH &8&l» &a%amount%&7 ancre(s) donnée(s) à &a%player%&7."
+admin-usage: "&7&l« &e&lSH &8&l» &7Tapez &e/shanchors <%commands%>&7."
+reload-done: "&7&l« &a&lSH &8&l» &7Configuration &arechargée&7. &8(la section reseau demande un redémarrage)"
+reload-error: "&7&l« &c&lSH &8&l» &7Rechargement &cannulé&7, l'ancienne configuration reste en place. &c%error%"
 
 # /shanchors info
-info-none: "&7&l« &c&lSH &8&l» &7Aucune ancre de téléportation là où vous regardez."
-info-header: "&7&l« &e&lSH &8&l» &7Ancre de téléportation :"
-info-position: " &8• &7Position : &e%world% %x% %y% %z%"
-info-access: " &8• &7Accès : &e%status%"
-info-orientation: " &8• &7Orientation : &e%orientation%"
-info-link-none: " &8• &7Liaison : &enon liée"
-info-link: " &8• &7Liaison : &e%world% %x% %y% %z%"
-info-link-pending: " &8• &7Liaison : &edestination dans un monde pas encore chargé"
-info-link-unknown: " &8• &7Liaison : &edestination inconnue sur ce serveur"
-info-foreign: " &8• &7Île hébergée par un autre serveur : &eancre vérifiée là-bas"
+info-none: "&7&l« &c&lSH &8&l» &7Aucune ancre là où vous &cregardez&7."
+info-header: "&7&l« &e&lSH &8&l» &7Ancre &e%nom%"
+info-position: " &8• &7Posée en &e%world% %x% %y% %z%"
+info-access-public: " &8• &7Ouverte aux visiteurs"
+info-access-island: " &8• &7Réservée aux membres de l'île"
+info-orientation: " &8• &7Orientation à l'arrivée &e%orientation%"
+info-link: " &8• &7Liée à &e%nom% &7en %world% %x% %y% %z%"
+info-link-none: " &8• &7Liée à aucune ancre"
+info-link-pending: " &8• &7Liée à une ancre d'un monde pas encore chargé"
+info-link-unknown: " &8• &7Liée à une ancre inconnue sur ce serveur"
+info-foreign: " &8• &7Île hébergée par un autre serveur, l'ancre est vérifiée là-bas"

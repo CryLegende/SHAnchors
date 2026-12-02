@@ -1,11 +1,12 @@
-name: ShAnchors
+name: SHAnchors
 version: '${project.version}'
 main: org.Cry_Legende.sHAnchors.SHAnchors
-api-version: '1.20'
-description: "Ancres de téléportation à poser et à lier entre elles : s'accroupir sur une ancre téléporte à l'autre."
+api-version: '1.21'
+description: "Ancres de téléportation à poser sur son île et à lier entre elles : s'accroupir sur une ancre téléporte à l'autre."
 author: Cry_Legende
-# SHSkyBridge est facultatif : sans lui, le plugin se comporte comme sur un serveur seul.
-softdepend: [SuperiorSkyblock2, SHSkyBridge]
+# SuperiorSkyblock2 limite les ancres aux îles ; SHSkyBridge (plusieurs serveurs) et ViaVersion (version du client
+# pour la fenêtre du nom) sont facultatifs.
+softdepend: [SuperiorSkyblock2, SHSkyBridge, ViaVersion]
 
 commands:
   shanchors:
@@ -31,5 +32,5 @@ permissions:
     description: Voir l'état de l'ancre regardée (/shanchors info).
     default: op
   shanchors.bypass:
-    description: Poser et utiliser une ancre hors de son île.
+    description: Poser, régler et utiliser une ancre hors de son île.
     default: op

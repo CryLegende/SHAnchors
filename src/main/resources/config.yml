@@ -1,8 +1,9 @@
 # ======================================================================== #
 # SHAnchors
 #
-# Plugin : ancres de téléportation à poser sur son île et à lier deux par deux : s'accroupir sur une ancre
-# téléporte à celle qui lui est liée. Une ancre peut être réservée aux membres de l'île ou ouverte à tous.
+# Plugin : ancres de téléportation à poser sur son île et à lier deux par deux. S'accroupir sur une ancre téléporte à
+# celle qui lui est liée. Un clic droit sur une ancre ouvre son menu (membres de l'île) pour la lier à une autre ancre
+# de l'île, la délier, l'ouvrir ou la fermer aux visiteurs, choisir l'orientation à l'arrivée et lui donner un nom.
 #
 # Commandes (racine d'administration, console comprise sauf info) :
 #   /shanchors give <joueur> [quantité]   Donne des ancres de téléportation.
@@ -15,128 +16,226 @@
 #     shanchors.admin.give     /shanchors give
 #     shanchors.admin.reload   /shanchors reload
 #     shanchors.admin.info     /shanchors info
-#   shanchors.bypass         Poser et utiliser une ancre hors de son île.
+#   shanchors.bypass         Poser, régler et utiliser une ancre hors de son île.
 #
-# Les ancres sont enregistrées dans anchors.yml. Les messages sont dans messages.yml. Avec plusieurs serveurs,
-# voir la section 'reseau' en bas du fichier.
+# Les ancres sont enregistrées dans anchors.yml. Les messages et la fenêtre du nom sont dans messages.yml. Avec
+# plusieurs serveurs, voir la section 'reseau' en bas du fichier.
 # ======================================================================== #
 
-# Configuration de l'item Ancre de Téléportation
+# Objet Ancre de téléportation. Les ancres déjà données gardent leur nom et leur description.
 anchor:
-  name: "&5Ancre de Téléportation"
+  name: "&5Ancre de téléportation"
   lore:
-    - "&7Placez cette ancre et liez-la"
-    - "&7à une autre pour créer un"
+    - "&7Posez-la sur votre île et liez-la"
+    - "&7à une autre ancre pour créer un"
     - "&7point de &5téléportation&7."
     - ""
     - "&7&o(( &5Accroupissez-vous sur l'ancre"
-    - "&5pour vous &5téléporter ! &7&o))"
+    - "&5pour vous téléporter &7&o))"
 
-# Configuration du menu (GUI)
+# Nom qu'un joueur donne à une ancre depuis son menu. Il s'affiche à l'arrivée, dans le menu et dans la liste.
+names:
+  # Longueur maximale, en caractères (64 au plus). Les codes de couleur tapés sont retirés.
+  max-length: 24
+  # Mot à taper dans le chat pour annuler (clients trop anciens pour la fenêtre de saisie).
+  cancel-word: "annuler"
+
+# Fenêtre de saisie du nom (dialogue natif des clients 1.21.6 et plus). Les autres clients tapent le nom dans le chat.
+dialogs:
+  enabled: true
+  # Version de protocole minimale du client (771 = 1.21.6). Sans ViaVersion, tous les clients ont la version du serveur.
+  min-protocol: 771
+  # Durée de validité d'une fenêtre ouverte (ou d'une saisie dans le chat), en secondes.
+  expiration: 600
+  # Le joueur est aveuglé tant que la fenêtre est affichée : le texte se lit sur fond noir.
+  blind-during-dialogs: true
+
+# Menu d'une ancre (clic droit dessus). %nom% = nom de l'ancre, ou « unnamed » de messages.yml si elle n'en a pas.
 gui:
-  title: "&8Gestion de l'ancre"
+  title: "&8%nom%"
   # Nombre de lignes du menu (1 à 6, 9 cases par ligne).
   rows: 3
+  # Case de chaque bouton (0 = première case). « unlink » n'apparaît que sur une ancre liée, « access » qu'avec
+  # SuperiorSkyblock2.
+  slots:
+    link: 10
+    unlink: 11
+    access: 13
+    orientation: 15
+    name: 16
   filler-item:
     material: "GRAY_STAINED_GLASS_PANE"
     name: " "
-  linked-anchor-item:
-    material: "ENDER_EYE"
-    name: "&eAncre Liée"
-    lore:
-      - ""
-      - "&8&l« &7Cette ancre est liée à une"
-      - "&7autre ancre. Accroupissez-vous"
-      - "&7sur l'ancre pour vous &5téléporter &8&l»"
-      - ""
-      - "&fCoordonnées: &e%x%x %y%y %z%z"
-      - ""
+  # Ancre pas encore liée. Ouvre la liste des ancres de l'île.
   link-item:
     material: "ENDER_PEARL"
-    name: "&5Lier cette ancre"
+    name: "&5Lier à une autre ancre"
     lore:
       - ""
-      - "&8&l« &7Liez cette ancre à une autre"
-      - "&7pour créer un point de &5téléportation &8&l»"
+      - "&7Choisissez l'ancre d'arrivée"
+      - "&7parmi celles de votre île."
       - ""
-      - "&7&o(( &5&oCliquez pour démarrer la liaison &7&o))"
+      - "&eCliquez pour choisir"
+  # Ancre liée. %nom%, %distance%, %x% %y% %z% = ancre d'arrivée. Ouvre la liste pour en choisir une autre.
+  linked-item:
+    material: "ENDER_EYE"
+    name: "&dLiée à %nom%"
+    glow: true
+    lore:
+      - ""
+      - "&7À &f%distance% blocs&7, en %x% %y% %z%."
+      - "&7Accroupissez-vous sur l'ancre"
+      - "&7pour y être téléporté."
+      - ""
+      - "&eCliquez pour choisir une autre ancre"
   unlink-item:
     material: "BARRIER"
-    name: "&cSupprimer la liaison"
+    name: "&cDélier"
     lore:
       - ""
-      - "&7&o(( &c&oCliquez pour supprimer la liaison &7&o))"
-  access-public-item:
-    material: "PLAYER_HEAD"
-    name: "&aRendre Publique"
+      - "&7Supprime la liaison avec"
+      - "&7%nom%."
+      - ""
+      - "&cCliquez pour délier"
+  # Accès des visiteurs, en interrupteur : vert quand les visiteurs peuvent utiliser l'ancre, rouge sinon.
+  access-on-item:
+    material: "LIME_DYE"
+    name: "&aAccès aux visiteurs"
     lore:
+      - "&a&lACTIVÉ"
       - ""
-      - "&8&l« &7Autoriser tous les joueurs"
-      - "&7à utiliser cette ancre &8&l»"
+      - "&7Les visiteurs de l'île peuvent"
+      - "&7utiliser cette ancre."
       - ""
-      - "&fStatut actuel: &cMembres de l'île"
-      - ""
-      - "&7&o(( &a&oCliquez pour changer &7&o))"
-  access-island-item:
-    material: "IRON_DOOR"
-    name: "&cRestreindre aux Membres"
+      - "&7Cliquez pour l'éteindre"
+  access-off-item:
+    material: "RED_DYE"
+    name: "&cAccès aux visiteurs"
     lore:
+      - "&c&lÉTEINT"
       - ""
-      - "&8&l« &7Autoriser uniquement les membres"
-      - "&7de votre île à utiliser cette ancre &8&l»"
+      - "&7Seuls les membres de l'île"
+      - "&7peuvent utiliser cette ancre."
       - ""
-      - "&fStatut actuel: &aPublique"
-      - ""
-      - "&7&o(( &c&oCliquez pour changer &7&o))"
+      - "&7Cliquez pour l'activer"
+  # Direction dans laquelle regarde le joueur qui arrive sur cette ancre. La ligne « %etats% » devient la liste des
+  # choix, l'actuel avec current-state-line, les autres avec state-line.
   orientation-item:
     material: "COMPASS"
-    name: "&eOrientation de téléportation"
+    name: "&eOrientation à l'arrivée"
     lore:
       - ""
-      - "&8&l« &7Changer la direction dans"
-      - "&7laquelle le joueur regardera en"
-      - "&7se téléportant à cette ancre &8&l»"
+      - "&7Direction dans laquelle regarde"
+      - "&7le joueur qui arrive ici."
       - ""
-      - "&fOrientation: &e%orientation%"
+      - "%etats%"
       - ""
-      - "&7&o(( &e&oCliquez pour changer &7&o))"
+      - "&eClic gauche &7pour changer"
+      - "&eClic droit &7pour garder la direction"
+      - "&7dans laquelle vous regardez"
+    current-state-line: "&e▶ %etat%"
+    state-line: "&8  %etat%"
     states:
-      DEFAULT: "Défaut (Direction du joueur)"
+      DEFAULT: "Direction du joueur"
       NORTH: "Nord"
-      SOUTH: "Sud"
       EAST: "Est"
+      SOUTH: "Sud"
       WEST: "Ouest"
-  slots:
-    linked: 13
-    link: 13
-    access: 11
-    orientation: 15
+      CUSTOM: "Votre direction"
+  name-item:
+    material: "NAME_TAG"
+    name: "&bNom de l'ancre"
+    lore:
+      - ""
+      - "&f%nom%"
+      - ""
+      - "&7Affiché à l'arrivée et dans"
+      - "&7la liste des ancres de l'île."
+      - ""
+      - "&eCliquez pour la renommer"
 
-# Options de téléportation
+# Liste des ancres de l'île (bouton de liaison), 6 lignes : 45 ancres par page, la dernière ligne pour naviguer.
+# Les ancres libres d'abord, de la plus proche à la plus lointaine, puis celles déjà liées.
+# %nom%, %distance%, %x% %y% %z% = ancre de la ligne ; %autre% = l'ancre à laquelle elle est déjà liée.
+list:
+  title: "&8Choisir l'ancre d'arrivée"
+  title-pages: "&8Choisir l'ancre d'arrivée %page%/%pages%"
+  # Sans SuperiorSkyblock2 (ou hors de toute île), ancres du même monde à moins de tant de blocs.
+  max-distance-without-island: 256
+  slots:
+    back: 45
+    previous: 48
+    empty: 22
+    next: 50
+  free-item:
+    material: "RESPAWN_ANCHOR"
+    name: "&d%nom%"
+    lore:
+      - "&7À &f%distance% blocs"
+      - "&8%x% %y% %z%"
+      - ""
+      - "&aCliquez pour lier"
+  taken-item:
+    material: "GRAY_DYE"
+    name: "&7%nom%"
+    lore:
+      - "&7À &f%distance% blocs"
+      - "&8%x% %y% %z%"
+      - ""
+      - "&7Déjà liée à %autre%."
+      - "&8Déliez-la d'abord depuis son menu."
+  partner-item:
+    material: "ENDER_EYE"
+    name: "&d%nom%"
+    glow: true
+    lore:
+      - "&7À &f%distance% blocs"
+      - "&8%x% %y% %z%"
+      - ""
+      - "&aLiée à cette ancre"
+  empty-item:
+    material: "BARRIER"
+    name: "&7Aucune autre ancre sur l'île"
+    lore:
+      - "&7Posez une deuxième ancre"
+      - "&7pour pouvoir les lier."
+  back-item:
+    material: "ARROW"
+    name: "&7Retour"
+  previous-item:
+    material: "ARROW"
+    name: "&7Page précédente"
+  next-item:
+    material: "ARROW"
+    name: "&7Page suivante"
+
+# Téléportation (s'accroupir sur une ancre liée).
 teleport:
+  # Délai minimal entre deux téléportations d'un joueur, en millisecondes.
   delay-ms: 500
   # Particule jouée au départ et à l'arrivée du joueur, et nombre de particules.
   particle: "PORTAL"
   particle-amount: 50
-
-# Temps laissé pour cliquer sur la deuxième ancre après « Lier cette ancre », en secondes.
-link-timeout-seconds: 10
+  # Pendant combien de secondes un joueur qui monte sur une ancre liée voit le message « hint » (0 = jamais).
+  hint-seconds: 5
 
 # Particule colorée au-dessus des ancres liées, vue par les joueurs proches.
 particles:
-  # Intervalle entre deux particules, en ticks (20 = 1 seconde). Demande un redémarrage.
+  # Intervalle entre deux particules, en ticks (20 = 1 seconde).
   interval-ticks: 20
-  # Distance de l'ancre (en blocs) en deçà de laquelle un joueur fait apparaître la particule.
+  # Distance de l'ancre (en blocs) en deçà de laquelle un joueur voit la particule (0 = jamais).
   radius: 16
   # Taille de la particule.
   size: 1.0
-  # Couleur (RRGGBB en hexadécimal) d'une ancre ouverte à tous, puis d'une ancre réservée aux membres de l'île.
+  # Couleur (RRGGBB en hexadécimal) d'une ancre ouverte aux visiteurs, puis d'une ancre réservée aux membres de l'île.
   color-public: "800080"
   color-island: "FF0000"
 
-# Toutes les N minutes : sauvegarde d'anchors.yml et retrait des ancres dont le bloc a disparu (chunks chargés
-# seulement). Demande un redémarrage.
-autosave-minutes: 30
+# anchors.yml est réécrit (hors du fil du serveur) au plus tard tant de secondes après un changement.
+save-delay-seconds: 5
+
+# Toutes les N minutes, retrait des ancres dont le bloc a disparu (chunks chargés seulement, rien n'est chargé).
+cleanup-minutes: 30
 
 # Sons du plugin (nom du son, volume, hauteur). Un son vide ou "none" = pas de son. Tous sont entendus par le joueur seul.
 sounds:
@@ -145,21 +244,26 @@ sounds:
     sound: "ENTITY_EXPERIENCE_ORB_PICKUP"
     volume: 0.35
     pitch: 1.2
-  # Le temps pour cliquer sur la deuxième ancre est écoulé
-  link-expired:
-    sound: "BLOCK_NOTE_BLOCK_HARP"
-    volume: 0.5
-    pitch: 1.2
   # La liaison de l'ancre vient d'être supprimée
   link-deleted:
     sound: "ENTITY_EXPERIENCE_ORB_PICKUP"
     volume: 0.35
-    pitch: 1.2
+    pitch: 0.8
   # Changement d'accès ou d'orientation dans le menu de l'ancre
-  toggle-access:
+  toggle:
     sound: "UI_BUTTON_CLICK"
     volume: 0.25
     pitch: 1.0
+  # Ancre renommée
+  renamed:
+    sound: "UI_CARTOGRAPHY_TABLE_TAKE_RESULT"
+    volume: 0.4
+    pitch: 1.0
+  # Action refusée (ancre réservée, sortie bouchée, ancre déjà liée)
+  refused:
+    sound: "BLOCK_NOTE_BLOCK_BASS"
+    volume: 0.4
+    pitch: 0.7
   # Le joueur traverse l'ancre : au départ puis à l'arrivée
   teleport:
     sound: "ENTITY_ENDERMAN_TELEPORT"
