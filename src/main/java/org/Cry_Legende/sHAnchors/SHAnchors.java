@@ -58,6 +58,7 @@ public final class SHAnchors extends JavaPlugin {
     private AnchorMenus menus;
     private NameInput nameInput;
     private DialogBlindness blindness;
+    private ConversionObjets conversion;
     private NamespacedKey itemKey;
     private boolean ssb;
     // Non nul seulement avec SHSkyBridge (plusieurs serveurs se partagent les îles) : les ancres d'une île hébergée
@@ -101,6 +102,9 @@ public final class SHAnchors extends JavaPlugin {
         pm.registerEvents(new AnchorListener(this, store, menus), this);
         pm.registerEvents(menus, this);
         pm.registerEvents(nameInput, this);
+        // Ancres données avant la marque du plugin : remplacées par l'objet actuel, elles s'empilent avec les nouvelles
+        conversion = new ConversionObjets(this, List.of(Material.RESPAWN_ANCHOR),
+            (objet, porteur) -> isLegacyAnchorItem(objet) ? anchorItem(objet.getAmount()) : null);
         AnchorCommand command = new AnchorCommand(this, store);
         Objects.requireNonNull(getCommand("shanchors")).setExecutor(command);
         Objects.requireNonNull(getCommand("shanchors")).setTabCompleter(command);
@@ -114,6 +118,7 @@ public final class SHAnchors extends JavaPlugin {
         tasks.forEach(BukkitTask::cancel);
         tasks.clear();
         if (store != null) store.save(false);
+        if (conversion != null) conversion.arreter();
         if (blindness != null) blindness.shutdown();
         if (menus != null) menus.closeAll();
     }
@@ -266,12 +271,18 @@ public final class SHAnchors extends JavaPlugin {
         return item;
     }
 
-    /** Ancre de téléportation : marquée par le plugin, ou donnée avant ce marquage (Solidité et description). */
+    /** Ancre de téléportation : marquée par le plugin, ou d'un format plus ancien (Solidité et description). */
     boolean isAnchorItem(ItemStack item) {
         if (item == null || item.getType() != Material.RESPAWN_ANCHOR || !item.hasItemMeta()) return false;
+        return item.getItemMeta().getPersistentDataContainer().has(itemKey, PersistentDataType.BYTE) || isLegacyAnchorItem(item);
+    }
+
+    /** Ancre de téléportation d'un format plus ancien : Solidité et une description, sans la marque du plugin. */
+    boolean isLegacyAnchorItem(ItemStack item) {
+        if (item == null || item.getType() != Material.RESPAWN_ANCHOR || !item.hasItemMeta()) return false;
         ItemMeta meta = item.getItemMeta();
-        return meta.getPersistentDataContainer().has(itemKey, PersistentDataType.BYTE)
-            || (meta.hasEnchant(Enchantment.UNBREAKING) && meta.hasLore());
+        return !meta.getPersistentDataContainer().has(itemKey, PersistentDataType.BYTE)
+            && meta.hasEnchant(Enchantment.UNBREAKING) && meta.hasLore();
     }
 
     // ------------------------------------------------------------------ textes

@@ -46,8 +46,10 @@ réglage changé met le menu à jour sans le fermer :
 
 Les ancres sont dans `anchors.yml`, réécrit hors du fil du serveur quelques secondes après chaque changement. Une entrée
 dont le monde n'est pas chargé (ou illisible) est gardée telle quelle. Une ancre dont le bloc a disparu (chunk chargé) est
-retirée régulièrement, sans charger de chunk. L'objet ancre porte une marque du plugin ; une ancre de réapparition avec
-Solidité et une description est aussi reconnue.
+retirée régulièrement, sans charger de chunk. L'objet ancre porte une marque du plugin. Une ancre d'un format plus ancien
+(Solidité et description, sans la marque) est remplacée par l'objet actuel, même quantité, même case : à la connexion
+(inventaire et coffre de l'End), à l'ouverture d'un conteneur, au ramassage et lors d'un tour régulier des joueurs en
+ligne. Les deux formats ne restent donc pas côte à côte sans s'empiler.
 
 ## Dépendances
 
