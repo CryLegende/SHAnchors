@@ -748,7 +748,7 @@ class AnchorCommand implements TabExecutor {
                 return;
             }
         }
-        target.getInventory().addItem(plugin.createAnchorItem(amount));
+        Dons.donner(target, plugin.createAnchorItem(amount));
         sender.sendMessage(plugin.message("anchor-given", "%player%", target.getName(), "%amount%", String.valueOf(amount)));
     }
 
