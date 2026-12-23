@@ -72,6 +72,7 @@ final class LeashedAnimals {
         LeashedAnimals herd = new LeashedAnimals(plugin, player);
         if (!plugin.config().getBoolean("teleport.leashed-animals", true)) return herd;
         Set<Long> used = new HashSet<>();
+        List<Mob> untied = new ArrayList<>();
         for (Entity entity : player.getNearbyEntities(LEASH, LEASH, LEASH)) {
             if (!(entity instanceof Mob animal) || !animal.isLeashed() || !player.equals(animal.getLeashHolder())) continue;
             // arrivée toute proche : la laisse tient, la bête n'a pas à bouger
@@ -84,8 +85,10 @@ final class LeashedAnimals {
             else if (!allowed) herd.refused++;
             else if (!free) herd.stuck++;
             else herd.noRoom++;
-            animal.setLeashHolder(null);
+            untied.add(animal);
         }
+        // une erreur pendant la recherche des places laisse toutes les bêtes attachées
+        for (Mob animal : untied) animal.setLeashHolder(null);
         return herd;
     }
 
