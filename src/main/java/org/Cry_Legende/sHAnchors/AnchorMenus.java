@@ -3,6 +3,7 @@ package org.Cry_Legende.sHAnchors;
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -27,7 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Le menu d'une ancre (clic droit dessus) et la liste des ancres de l'île à qui la lier.
+ * Le menu d'une ancre (clic droit dessus), la liste des ancres de l'île à qui la lier et le choix de la couleur d'une paire.
  * <p>
  * Les boutons se reconnaissent à leur case, jamais à leur objet : un objet de l'inventaire du joueur ne déclenche rien.
  * Un réglage changé met le menu à jour sur place, sans le fermer.
@@ -60,10 +61,30 @@ final class AnchorMenus implements Listener {
         final int page;
         final UUID[] entries = new UUID[LIST_ENTRIES];
         Inventory inventory;
+        /** Case de l'ancre déjà liée qui attend un second clic, -1 sans attente ; l'ancre qui y perdrait sa liaison, et depuis quand. */
+        int confirmSlot = -1;
+        UUID confirmPartner;
+        long confirmSince;
 
         ListMenu(UUID anchor, int page) {
             this.anchor = anchor;
             this.page = page;
+        }
+
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
+    }
+
+    /** Choix de la couleur d'une paire. {@code colors} : couleur montrée dans chaque case. */
+    static final class ColorMenu implements InventoryHolder {
+        final UUID anchor;
+        final Map<Integer, DyeColor> colors = new HashMap<>();
+        Inventory inventory;
+
+        ColorMenu(UUID anchor) {
+            this.anchor = anchor;
         }
 
         @Override
@@ -107,6 +128,7 @@ final class AnchorMenus implements Listener {
             String[] about = about(anchor, partner);
             set(inventory, "link", item("gui.linked-item", about));
             set(inventory, "unlink", item("gui.unlink-item", about));
+            set(inventory, "color", item("gui.color-item", anchor.color(), "%couleur%", plugin.colorName(anchor.color())));
         }
         if (plugin.hasIslands()) {
             set(inventory, "access", item(anchor.isIslandOnly() ? "gui.access-off-item" : "gui.access-on-item"));
@@ -177,6 +199,8 @@ final class AnchorMenus implements Listener {
             plugin.send(player, "anchor-unlinked", about(anchor, partner));
             plugin.playSound(player, "link-deleted");
             fillMain(menu, anchor);
+        } else if (slot == slot("color") && partnerId != null) {
+            openColors(player, anchor);
         } else if (slot == slot("access") && plugin.hasIslands()) {
             anchor.setIslandOnly(!anchor.isIslandOnly());
             store.changed();
@@ -227,18 +251,7 @@ final class AnchorMenus implements Listener {
         int start = shown * LIST_ENTRIES;
         for (int i = 0; i < LIST_ENTRIES && start + i < found.size(); i++) {
             Anchor other = found.get(start + i);
-            UUID taken = store.partner(other.id());
-            String[] about = about(anchor, other);
-            ItemStack item;
-            if (other.id().equals(partnerId)) {
-                item = item("list.partner-item", about);
-            } else if (taken == null) {
-                item = item("list.free-item", about);
-            } else {
-                Anchor takenBy = store.get(taken);
-                String by = takenBy == null ? String.valueOf(plugin.raw("unknown-anchor")) : plugin.label(takenBy);
-                item = item("list.taken-item", concat(about, "%autre%", by));
-            }
+            ItemStack item = listItem(anchor, other);
             if (item != null) {
                 inventory.setItem(i, item);
                 menu.entries[i] = other.id();
@@ -249,6 +262,21 @@ final class AnchorMenus implements Listener {
         if (shown > 0) setList(inventory, "previous", item("list.previous-item"));
         if (shown < pages - 1) setList(inventory, "next", item("list.next-item"));
         player.openInventory(inventory);
+    }
+
+    /** Une ancre de la liste : libre, liée à celle du menu, ou déjà liée à une autre (à la couleur de sa paire). */
+    private ItemStack listItem(Anchor anchor, Anchor other) {
+        UUID partnerId = store.partner(other.id());
+        String[] about = about(anchor, other);
+        if (partnerId == null) return item("list.free-item", about);
+        if (partnerId.equals(anchor.id())) return item("list.partner-item", other.color(), about);
+        return item("list.taken-item", other.color(), concat(about, "%autre%", label(partnerId)));
+    }
+
+    /** Nom d'une ancre, ou « Ancre lointaine » si elle n'est pas connue ici. */
+    private String label(UUID id) {
+        Anchor anchor = store.get(id);
+        return anchor == null ? String.valueOf(plugin.raw("unknown-anchor")) : plugin.label(anchor);
     }
 
     /**
@@ -304,9 +332,12 @@ final class AnchorMenus implements Listener {
             return;
         }
         if (target.id().equals(store.partner(anchor.id()))) return;
-        switch (store.link(anchor.id(), target.id())) {
+        UUID losing = store.partner(target.id());
+        if (losing != null && !confirmed(player, menu, slot, anchor, target, losing)) return;
+        switch (losing == null ? store.link(anchor.id(), target.id()) : store.relink(anchor.id(), target.id(), losing)) {
             case OK -> {
                 plugin.send(player, "anchor-linked", "%nom%", plugin.label(target));
+                if (losing != null) plugin.send(player, "anchor-lost-link", "%nom%", label(losing));
                 plugin.playSound(player, "link-performed");
                 openMain(player, anchor);
             }
@@ -322,6 +353,40 @@ final class AnchorMenus implements Listener {
         }
     }
 
+    /**
+     * Clic sur une ancre déjà liée à une autre ({@code losing}). Le premier change son icône, qui dit quelle liaison sera
+     * coupée ; le second, sur la même case, la relie ici. Des clics à la suite ne suffisent pas : le second doit venir après une
+     * pause de list.confirm-delay-ms, le temps de voir l'icône changer.
+     */
+    private boolean confirmed(Player player, ListMenu menu, int slot, Anchor anchor, Anchor target, UUID losing) {
+        long now = System.currentTimeMillis();
+        if (menu.confirmSlot == slot && losing.equals(menu.confirmPartner)) {
+            long waited = now - menu.confirmSince;
+            menu.confirmSince = now;
+            return waited >= cfg().getLong("list.confirm-delay-ms");
+        }
+        if (menu.confirmSlot >= 0) {
+            // une autre ancre attendait : elle reprend son icône
+            Anchor before = store.get(menu.entries[menu.confirmSlot]);
+            if (before != null) menu.inventory.setItem(menu.confirmSlot, listItem(anchor, before));
+        }
+        menu.confirmSlot = slot;
+        menu.confirmPartner = losing;
+        menu.confirmSince = now;
+        UUID current = store.partner(anchor.id());
+        String[] about = concat(about(anchor, target), "%autre%", label(losing), "%actuelle%", current == null ? "" : label(current));
+        List<String> lore = new ArrayList<>();
+        for (String line : cfg().getStringList("list.confirm-item.lore")) {
+            // la ligne de l'ancre déjà liée à celle du menu n'a de sens que s'il y en a une
+            if (current != null || !line.contains("%actuelle%")) lore.add(SHAnchors.fill(line, about));
+        }
+        Material material = plugin.material("list.confirm-item.material");
+        put(menu.inventory, build(material == null ? Material.SHEARS : material,
+            SHAnchors.fill(cfg().getString("list.confirm-item.name"), about), lore, true), slot);
+        plugin.playSound(player, "toggle");
+        return false;
+    }
+
     private int listSlot(String button) {
         return cfg().getInt("list.slots." + button, -1);
     }
@@ -330,11 +395,61 @@ final class AnchorMenus implements Listener {
         put(inventory, item, listSlot(button));
     }
 
+    // ------------------------------------------------------------------ couleur d'une paire
+
+    private void openColors(Player player, Anchor anchor) {
+        ColorMenu menu = new ColorMenu(anchor.id());
+        int rows = Math.clamp(cfg().getInt("colors.rows"), 1, 6);
+        menu.inventory = Bukkit.createInventory(menu, rows * 9, SHAnchors.component(cfg().getString("colors.title")));
+        for (DyeColor color : DyeColor.values()) {
+            int slot = cfg().getInt("colors.slots." + color.name(), -1);
+            String path = color == anchor.color() ? "colors.current-item" : "colors.color-item";
+            ItemStack item = item(path, color, "%couleur%", plugin.colorName(color));
+            if (item != null && slot >= 0 && slot < menu.inventory.getSize()) {
+                menu.inventory.setItem(slot, item);
+                menu.colors.put(slot, color);
+            }
+        }
+        put(menu.inventory, item("colors.default-item"), cfg().getInt("colors.slots.default", -1));
+        put(menu.inventory, item("colors.back-item"), cfg().getInt("colors.slots.back", -1));
+        ItemStack filler = item("gui.filler-item");
+        for (int i = 0; filler != null && i < menu.inventory.getSize(); i++) {
+            if (menu.inventory.getItem(i) == null) menu.inventory.setItem(i, filler);
+        }
+        player.openInventory(menu.inventory);
+    }
+
+    private void clickColors(Player player, ColorMenu menu, int slot) {
+        Anchor anchor = store.get(menu.anchor);
+        if (anchor == null) {
+            plugin.send(player, "anchor-gone");
+            player.closeInventory();
+            return;
+        }
+        if (!plugin.canManage(player, anchor)) {
+            player.closeInventory();
+            return;
+        }
+        DyeColor color = menu.colors.get(slot);
+        if (color != null || slot == cfg().getInt("colors.slots.default", -1)) {
+            store.setColor(anchor.id(), color);
+            plugin.playSound(player, "toggle");
+        } else if (slot != cfg().getInt("colors.slots.back", -1)) {
+            return;
+        }
+        openMain(player, anchor);
+    }
+
     // ------------------------------------------------------------------ objets des menus
 
     /** Objet d'un menu décrit dans config.yml (material, name, lore, glow), null si sa matière est inconnue. */
     private ItemStack item(String path, String... placeholders) {
-        Material material = plugin.material(path + ".material");
+        return item(path, null, placeholders);
+    }
+
+    /** Comme {@link #item(String, String...)}, à la couleur d'une paire si elle en a une (colored-material). */
+    private ItemStack item(String path, DyeColor color, String... placeholders) {
+        Material material = plugin.material(path, color);
         if (material == null) return null;
         List<String> lore = new ArrayList<>();
         for (String line : cfg().getStringList(path + ".lore")) lore.add(SHAnchors.fill(line, placeholders));
@@ -376,7 +491,7 @@ final class AnchorMenus implements Listener {
     @EventHandler
     public void onClick(InventoryClickEvent event) {
         InventoryHolder holder = event.getView().getTopInventory().getHolder(false);
-        if (!(holder instanceof MainMenu) && !(holder instanceof ListMenu)) return;
+        if (!isOurs(holder)) return;
         event.setCancelled(true);
         if (event.getClickedInventory() != event.getView().getTopInventory()) return;
         if (!(event.getWhoClicked() instanceof Player player)) return;
@@ -387,21 +502,26 @@ final class AnchorMenus implements Listener {
             // le joueur a pu fermer ou changer de menu entre-temps
             if (player.getOpenInventory().getTopInventory().getHolder(false) != holder) return;
             if (holder instanceof MainMenu main) clickMain(player, main, slot, click);
-            else clickList(player, (ListMenu) holder, slot);
+            else if (holder instanceof ListMenu list) clickList(player, list, slot);
+            else clickColors(player, (ColorMenu) holder, slot);
         });
     }
 
     @EventHandler
     public void onDrag(InventoryDragEvent event) {
         InventoryHolder holder = event.getView().getTopInventory().getHolder(false);
-        if (holder instanceof MainMenu || holder instanceof ListMenu) event.setCancelled(true);
+        if (isOurs(holder)) event.setCancelled(true);
+    }
+
+    private static boolean isOurs(InventoryHolder holder) {
+        return holder instanceof MainMenu || holder instanceof ListMenu || holder instanceof ColorMenu;
     }
 
     /** Arrêt du plugin : ses menus encore ouverts sont fermés (leurs boutons ne répondraient plus). */
     void closeAll() {
         for (Player player : Bukkit.getOnlinePlayers()) {
             InventoryHolder holder = player.getOpenInventory().getTopInventory().getHolder(false);
-            if (holder instanceof MainMenu || holder instanceof ListMenu) player.closeInventory();
+            if (isOurs(holder)) player.closeInventory();
         }
     }
 }

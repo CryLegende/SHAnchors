@@ -1,6 +1,7 @@
 package org.Cry_Legende.sHAnchors;
 
 import org.bukkit.Bukkit;
+import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -150,11 +151,45 @@ final class AnchorStore {
         if (!anchors.containsKey(from) || !anchors.containsKey(to)) return LinkResult.MISSING;
         UUID taken = links.get(to);
         if (taken != null && !taken.equals(from)) return LinkResult.TAKEN;
+        pair(from, to);
+        return LinkResult.OK;
+    }
+
+    /**
+     * Lie {@code from} à {@code to}, déjà liée à {@code expected} (lue quand le joueur a vu quelle liaison il allait couper) :
+     * les deux anciennes liaisons sont supprimées. {@link LinkResult#TAKEN} si {@code to} a changé de liaison entre-temps.
+     */
+    synchronized LinkResult relink(UUID from, UUID to, UUID expected) {
+        if (from.equals(to)) return LinkResult.SAME;
+        if (!anchors.containsKey(from) || !anchors.containsKey(to)) return LinkResult.MISSING;
+        if (!expected.equals(links.get(to))) return LinkResult.TAKEN;
+        unlinkQuietly(to);
+        pair(from, to);
+        return LinkResult.OK;
+    }
+
+    /** Les deux ancres deviennent une paire, de la couleur de {@code from}, sinon de celle de {@code to}. */
+    private void pair(UUID from, UUID to) {
         unlinkQuietly(from);
         links.put(from, to);
         links.put(to, from);
+        DyeColor color = anchors.get(from).color();
+        setColorQuietly(from, color != null ? color : anchors.get(to).color());
         changed();
-        return LinkResult.OK;
+    }
+
+    /** Couleur de l'ancre et de celle qui lui est liée ; null = couleurs d'origine. */
+    synchronized void setColor(UUID id, DyeColor color) {
+        setColorQuietly(id, color);
+        changed();
+    }
+
+    private void setColorQuietly(UUID id, DyeColor color) {
+        Anchor anchor = anchors.get(id);
+        if (anchor != null) anchor.setColor(color);
+        UUID partnerId = links.get(id);
+        Anchor partner = partnerId == null ? null : anchors.get(partnerId);
+        if (partner != null) partner.setColor(color);
     }
 
     /** Supprime la liaison seulement si l'ancre est toujours liée à {@code expected} (lue juste avant). */
@@ -280,7 +315,8 @@ final class AnchorStore {
                 entry.get("islandOnly") instanceof Boolean b && b,
                 Orientation.parse(entry.get("orientation")),
                 NumberConversions.toFloat(entry.get("yaw")),
-                name);
+                name,
+                Anchor.parseColor(entry.get("color")));
             anchors.put(id, anchor);
             byChunk.computeIfAbsent(anchor.chunk(), k -> ConcurrentHashMap.newKeySet()).add(id);
             if (linked != null && !linked.equals(id)) {
@@ -321,6 +357,7 @@ final class AnchorStore {
         entry.put("orientation", anchor.orientation().name());
         if (anchor.orientation() == Orientation.CUSTOM) entry.put("yaw", (double) anchor.customYaw());
         if (anchor.name() != null) entry.put("name", anchor.name());
+        if (anchor.color() != null) entry.put("color", anchor.color().name());
         if (linked != null) entry.put("linked", linked.toString());
         return entry;
     }

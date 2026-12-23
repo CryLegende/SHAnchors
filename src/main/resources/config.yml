@@ -3,7 +3,8 @@
 #
 # Plugin : ancres de téléportation à poser sur son île et à lier deux par deux. S'accroupir sur une ancre téléporte à
 # celle qui lui est liée. Un clic droit sur une ancre ouvre son menu (membres de l'île) pour la lier à une autre ancre
-# de l'île, la délier, l'ouvrir ou la fermer aux visiteurs, choisir l'orientation à l'arrivée et lui donner un nom.
+# de l'île, la délier, choisir la couleur de la paire, l'ouvrir ou la fermer aux visiteurs, choisir l'orientation à
+# l'arrivée et lui donner un nom.
 #
 # Commandes (racine d'administration, console comprise sauf info) :
 #   /shanchors give <joueur> [quantité]   Donne des ancres de téléportation.
@@ -55,11 +56,12 @@ gui:
   title: "&8%nom%"
   # Nombre de lignes du menu (1 à 6, 9 cases par ligne).
   rows: 3
-  # Case de chaque bouton (0 = première case). « unlink » n'apparaît que sur une ancre liée, « access » qu'avec
-  # SuperiorSkyblock2.
+  # Case de chaque bouton (0 = première case). « unlink » et « color » n'apparaissent que sur une ancre liée, « access »
+  # qu'avec SuperiorSkyblock2.
   slots:
     link: 10
     unlink: 11
+    color: 12
     access: 13
     orientation: 15
     name: 16
@@ -84,8 +86,8 @@ gui:
     lore:
       - ""
       - "&7À &f%distance% blocs&7, en %x% %y% %z%."
-      - "&7Accroupissez-vous sur l'ancre"
-      - "&7pour y être téléporté."
+      - "&7Accroupissez-vous sur l'ancre pour"
+      - "&7y aller, avec vos bêtes en laisse."
       - ""
       - "&eCliquez pour choisir une autre ancre"
   unlink-item:
@@ -97,6 +99,20 @@ gui:
       - "&7%nom%."
       - ""
       - "&cCliquez pour délier"
+  # Couleur de la paire d'ancres. « material » tant qu'aucune n'est choisie, « colored-material » ensuite : %teinture% =
+  # nom de la couleur dans le jeu (RED, LIGHT_BLUE…), %couleur% = son nom (colors.names, colors.none).
+  color-item:
+    material: "BRUSH"
+    colored-material: "%teinture%_WOOL"
+    name: "&fCouleur de la paire"
+    lore:
+      - ""
+      - "&7Pour les particules des deux ancres"
+      - "&7et leurs icônes dans la liste."
+      - ""
+      - "&7▶ %couleur%"
+      - ""
+      - "&eCliquez pour choisir"
   # Accès des visiteurs, en interrupteur : vert quand les visiteurs peuvent utiliser l'ancre, rouge sinon.
   access-on-item:
     material: "LIME_DYE"
@@ -155,13 +171,17 @@ gui:
       - "&eCliquez pour la renommer"
 
 # Liste des ancres de l'île (bouton de liaison), 6 lignes : 45 ancres par page, la dernière ligne pour naviguer.
-# Les ancres libres d'abord, de la plus proche à la plus lointaine, puis celles déjà liées.
+# Les ancres libres d'abord, de la plus proche à la plus lointaine, puis celles déjà liées, à la couleur de leur paire
+# (« colored-material », voir gui.color-item) quand elle en a une.
 # %nom%, %distance%, %x% %y% %z% = ancre de la ligne ; %autre% = l'ancre à laquelle elle est déjà liée.
 list:
   title: "&8Choisir l'ancre d'arrivée"
   title-pages: "&8Choisir l'ancre d'arrivée %page%/%pages%"
   # Sans SuperiorSkyblock2 (ou hors de toute île), ancres du même monde à moins de tant de blocs.
   max-distance-without-island: 256
+  # Un clic sur une ancre déjà liée change son icône (confirm-item), un second clic la délie de l'autre et la relie ici.
+  # Pause minimale entre les deux clics, en millisecondes : un double clic ne coupe jamais une liaison.
+  confirm-delay-ms: 500
   slots:
     back: 45
     previous: 48
@@ -177,15 +197,29 @@ list:
       - "&aCliquez pour lier"
   taken-item:
     material: "GRAY_DYE"
+    colored-material: "%teinture%_DYE"
     name: "&7%nom%"
     lore:
       - "&7À &f%distance% blocs"
       - "&8%x% %y% %z%"
       - ""
-      - "&7Déjà liée à %autre%."
-      - "&8Déliez-la d'abord depuis son menu."
+      - "&7Liée à %autre%"
+      - ""
+      - "&eCliquez pour la relier ici"
+  # Ancre déjà liée, après le premier clic. Une ligne avec %actuelle% (l'ancre liée jusqu'ici à celle du menu) n'est écrite
+  # que s'il y en a une.
+  confirm-item:
+    material: "SHEARS"
+    name: "&6Relier %nom% ici ?"
+    lore:
+      - ""
+      - "&6%autre% &7perdra sa liaison."
+      - "&6%actuelle% &7aussi."
+      - ""
+      - "&6Cliquez encore pour confirmer"
   partner-item:
     material: "ENDER_EYE"
+    colored-material: "%teinture%_DYE"
     name: "&d%nom%"
     glow: true
     lore:
@@ -209,6 +243,79 @@ list:
     material: "ARROW"
     name: "&7Page suivante"
 
+# Choix de la couleur d'une paire d'ancres : les 16 couleurs de teinture du jeu.
+colors:
+  title: "&8Couleur de la paire"
+  # Nombre de lignes du menu (1 à 6).
+  rows: 4
+  # Case de chaque couleur (-1 = pas proposée), du bouton de la couleur d'origine et du bouton retour.
+  slots:
+    RED: 9
+    ORANGE: 10
+    YELLOW: 11
+    LIME: 12
+    GREEN: 13
+    CYAN: 14
+    LIGHT_BLUE: 15
+    BLUE: 16
+    PURPLE: 17
+    MAGENTA: 19
+    PINK: 20
+    BROWN: 21
+    WHITE: 22
+    LIGHT_GRAY: 23
+    GRAY: 24
+    BLACK: 25
+    default: 31
+    back: 27
+  color-item:
+    material: "WHITE_DYE"
+    colored-material: "%teinture%_DYE"
+    name: "%couleur%"
+    lore:
+      - ""
+      - "&eCliquez pour choisir"
+  # la couleur actuelle de la paire
+  current-item:
+    material: "WHITE_DYE"
+    colored-material: "%teinture%_DYE"
+    name: "%couleur%"
+    glow: true
+    lore:
+      - ""
+      - "&a✔ Couleur de cette paire"
+  default-item:
+    material: "BRUSH"
+    name: "&fCouleur d'origine"
+    lore:
+      - ""
+      - "&7Violet pour une ancre ouverte aux"
+      - "&7visiteurs, rouge pour les autres."
+      - ""
+      - "&eCliquez pour la remettre"
+  back-item:
+    material: "ARROW"
+    name: "&7Retour"
+  # Aucune couleur choisie
+  none: "&7Couleur d'origine"
+  names:
+    RED: "&cRouge"
+    ORANGE: "&6Orange"
+    YELLOW: "&eJaune"
+    LIME: "&aVert clair"
+    GREEN: "&2Vert"
+    CYAN: "&3Cyan"
+    LIGHT_BLUE: "&bBleu clair"
+    BLUE: "&9Bleu"
+    PURPLE: "&5Violet"
+    MAGENTA: "&dMagenta"
+    PINK: "&#F38BAARose"
+    BROWN: "&#A0673FMarron"
+    WHITE: "&fBlanc"
+    LIGHT_GRAY: "&7Gris clair"
+    GRAY: "&8Gris"
+    BLACK: "&8Noir"
+
 # Téléportation (s'accroupir sur une ancre liée).
 teleport:
   # Délai minimal entre deux téléportations d'un joueur, en millisecondes.
@@ -218,6 +325,9 @@ teleport:
   particle-amount: 50
   # Pendant combien de secondes un joueur qui monte sur une ancre liée voit le message « hint » (0 = jamais).
   hint-seconds: 5
+  # Les bêtes que le joueur tient en laisse traversent l'ancre avec lui, sur une île où il a le droit de laisse. Une bête qui
+  # n'a pas la place à l'arrivée reste, et sa laisse est rendue au joueur.
+  leashed-animals: true
 
 # Particule colorée au-dessus des ancres liées, vue par les joueurs proches.
 particles:
@@ -227,7 +337,8 @@ particles:
   radius: 16
   # Taille de la particule.
   size: 1.0
-  # Couleur (RRGGBB en hexadécimal) d'une ancre ouverte aux visiteurs, puis d'une ancre réservée aux membres de l'île.
+  # Couleur (RRGGBB en hexadécimal) d'une ancre ouverte aux visiteurs, puis d'une ancre réservée aux membres de l'île, tant
+  # que la paire n'a pas sa propre couleur (menu de l'ancre).
   color-public: "800080"
   color-island: "FF0000"
 

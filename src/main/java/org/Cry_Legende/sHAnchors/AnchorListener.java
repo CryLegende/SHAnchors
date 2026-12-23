@@ -13,6 +13,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityTeleportEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
@@ -196,7 +197,14 @@ final class AnchorListener implements Listener {
             default -> target.setYaw(destination.orientation().yaw());
         }
         effects(player, from);
-        player.teleportAsync(target).thenAccept(success -> {
+        // Vers une île d'un autre serveur (pas de contrôle de l'arrivée), les bêtes restent
+        LeashedAnimals herd = checked ? LeashedAnimals.leave(plugin, player, target) : null;
+        player.teleportAsync(target).whenComplete((done, error) -> {
+            boolean success = Boolean.TRUE.equals(done);
+            if (herd != null) {
+                if (success) herd.follow();
+                else herd.cancel();
+            }
             if (success) {
                 plugin.lastTeleport().put(player.getUniqueId(), System.currentTimeMillis());
                 effects(player, player.getLocation());
@@ -207,6 +215,16 @@ final class AnchorListener implements Listener {
                 plugin.lastTeleport().remove(player.getUniqueId());
             }
         });
+    }
+
+    /**
+     * Certaines bêtes n'ont pas le droit de se téléporter seules (celles nées d'un spawner, pour que les endermen restent dans
+     * leur ferme : refus au tout début, en LOWEST). Tenues en laisse, elles suivent quand même leur maître ; un refus venu plus
+     * tard d'un autre plugin reste.
+     */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onAnimalTeleport(EntityTeleportEvent event) {
+        if (event.isCancelled() && LeashedAnimals.isCrossing(event.getEntity())) event.setCancelled(false);
     }
 
     private void effects(Player player, Location location) {

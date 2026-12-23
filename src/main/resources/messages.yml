@@ -1,6 +1,6 @@
 # Messages de SHAnchors. Couleurs avec &. Un message vide n'est pas envoyé.
 # Placeholders : %nom% (nom de l'ancre, ou « unnamed » si elle n'en a pas), %player%, %amount%, %commands%, %error%,
-# %world%, %x%, %y%, %z%, %orientation%, %mot%.
+# %world%, %x%, %y%, %z%, %orientation%, %mot%, %nombre%.
 # teleported et hint s'affichent au-dessus de la barre d'objets, les autres dans le chat.
 
 # Nom affiché d'une ancre qui n'en a pas, et d'une ancre d'un monde pas chargé ou d'un autre serveur
@@ -14,6 +14,8 @@ anchor-broken-linked: "&7&l« &e&lSH &8&l» &7Ancre ramassée, sa liaison avec &
 not-on-island: "&7&l« &c&lSH &8&l» &7Une ancre se pose seulement sur &cvotre île&7."
 anchor-linked: "&7&l« &a&lSH &8&l» &7Ancre liée à &a%nom%&7. Accroupissez-vous dessus pour y aller."
 anchor-unlinked: "&7&l« &e&lSH &8&l» &7Liaison avec &e%nom%&7 supprimée."
+# Une ancre déjà liée vient d'être reliée ailleurs : celle qui a perdu sa liaison
+anchor-lost-link: "&7&l« &e&lSH &8&l» &e%nom%&7 n'est plus liée."
 target-taken: "&7&l« &c&lSH &8&l» &c%nom%&7 vient d'être liée à une autre ancre."
 anchor-gone: "&7&l« &c&lSH &8&l» &7Cette ancre &cn'existe plus&7."
 
@@ -23,6 +25,12 @@ hint: "&7Accroupissez-vous pour aller à &d%nom%"
 cannot-use-restricted-anchor: "&7&l« &c&lSH &8&l» &7Cette ancre est réservée aux &cmembres de l'île&7."
 destination-missing: "&7&l« &c&lSH &8&l» &7L'ancre d'arrivée &cn'existe plus&7, la liaison est supprimée."
 exit-blocked: "&7&l« &6&lSH &8&l» &7La sortie de &6%nom%&7 est bouchée. Il faut deux blocs libres au-dessus."
+# Bêtes tenues en laisse, lu à l'arrivée ; leurs laisses sont rendues
+animal-no-room: "&7&l« &6&lSH &8&l» &6Votre bête &7est restée là-bas, pas la place ici."
+animals-no-room: "&7&l« &6&lSH &8&l» &6%nombre% bêtes &7sont restées là-bas, pas la place ici."
+animal-stuck: "&7&l« &6&lSH &8&l» &6Une bête montée &7ne traverse pas, elle est restée."
+animal-failed: "&7&l« &6&lSH &8&l» &6Votre bête &7n'a pas pu suivre, elle est restée là-bas."
+animal-refused: "&7&l« &c&lSH &8&l» &7Vous ne pouvez pas &cemmener les bêtes &7de cette île."
 teleport-failed: "&7&l« &c&lSH &8&l» &7La téléportation a &céchoué&7."
 
 # Nom d'une ancre

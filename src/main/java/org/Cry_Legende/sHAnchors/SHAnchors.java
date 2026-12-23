@@ -8,6 +8,7 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.Cry_Legende.sHAnchors.network.IslandHosts;
 import org.Cry_Legende.sHAnchors.network.SkyBridgeHosts;
 import org.bukkit.Color;
+import org.bukkit.DyeColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -30,6 +31,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +69,8 @@ public final class SHAnchors extends JavaPlugin {
 
     private volatile Particle.DustOptions dustPublic = new Particle.DustOptions(Color.PURPLE, 1f);
     private volatile Particle.DustOptions dustIsland = new Particle.DustOptions(Color.RED, 1f);
+    // Une par couleur de teinture, à la taille de config.yml ; remplacée d'un bloc à chaque chargement
+    private volatile Map<DyeColor, Particle.DustOptions> dustColors = Map.of();
 
     @Override
     public void onEnable() {
@@ -186,6 +190,9 @@ public final class SHAnchors extends JavaPlugin {
         float size = (float) config.getDouble("particles.size");
         dustPublic = new Particle.DustOptions(color("particles.color-public", Color.PURPLE), size);
         dustIsland = new Particle.DustOptions(color("particles.color-island", Color.RED), size);
+        Map<DyeColor, Particle.DustOptions> colors = new EnumMap<>(DyeColor.class);
+        for (DyeColor dye : DyeColor.values()) colors.put(dye, new Particle.DustOptions(dye.getColor(), size));
+        dustColors = colors;
 
         tasks.forEach(BukkitTask::cancel);
         tasks.clear();
@@ -389,14 +396,35 @@ public final class SHAnchors extends JavaPlugin {
             p -> Optional.ofNullable(NomsJeu.materiau(config.getString(p), getLogger(), "config.yml " + p))).orElse(null);
     }
 
+    /**
+     * Objet d'un bouton de la couleur d'une paire : {@code path}.colored-material (« %teinture%_DYE »), ou {@code path}.material
+     * sans couleur choisie.
+     */
+    Material material(String path, DyeColor color) {
+        String pattern = color == null ? null : config.getString(path + ".colored-material");
+        if (pattern == null || pattern.isBlank()) return material(path + ".material");
+        String name = pattern.replace("%teinture%", color.name());
+        Material material = (Material) names.computeIfAbsent(path + ".colored-material " + name,
+            p -> Optional.ofNullable(NomsJeu.materiau(name, getLogger(), "config.yml " + p))).orElse(null);
+        return material != null ? material : material(path + ".material");
+    }
+
     /** Particule nommée à {@code path} dans config.yml, null si le nom est inconnu (signalé une fois). */
     Particle particle(String path) {
         return (Particle) names.computeIfAbsent(path,
             p -> Optional.ofNullable(NomsJeu.particule(config.getString(p), getLogger(), "config.yml " + p))).orElse(null);
     }
 
+    /** Couleur choisie pour la paire, sinon celle de l'accès de l'ancre. */
     Particle.DustOptions dust(Anchor anchor) {
+        DyeColor color = anchor.color();
+        if (color != null) return dustColors.getOrDefault(color, dustPublic);
         return anchor.isIslandOnly() ? dustIsland : dustPublic;
+    }
+
+    /** Nom d'une couleur dans config.yml (colors.names), avec ses codes ; colors.none sans couleur choisie. */
+    String colorName(DyeColor color) {
+        return color == null ? config.getString("colors.none") : config.getString("colors.names." + color.name(), color.name());
     }
 
     /**

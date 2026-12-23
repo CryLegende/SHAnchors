@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHAnchors;
 
+import org.bukkit.DyeColor;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -10,7 +11,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Une ancre posée : son bloc (fixe) et ses réglages (accès, orientation à l'arrivée, nom). Les réglages se changent
+ * Une ancre posée : son bloc (fixe) et ses réglages (accès, orientation à l'arrivée, nom, couleur). Les réglages se changent
  * depuis le menu ; {@link AnchorStore#changed()} les fait ensuite enregistrer.
  */
 final class Anchor {
@@ -27,8 +28,9 @@ final class Anchor {
     private volatile Orientation orientation;
     private volatile float yaw;
     private volatile String name;
+    private volatile DyeColor color;
 
-    Anchor(UUID id, World world, int x, int y, int z, boolean islandOnly, Orientation orientation, float yaw, String name) {
+    Anchor(UUID id, World world, int x, int y, int z, boolean islandOnly, Orientation orientation, float yaw, String name, DyeColor color) {
         this.id = id;
         this.world = new WeakReference<>(world);
         this.worldKey = world.getKey().toString();
@@ -40,12 +42,13 @@ final class Anchor {
         this.orientation = orientation == null ? Orientation.DEFAULT : orientation;
         this.yaw = yaw;
         this.name = name;
+        this.color = color;
     }
 
-    /** Ancre qu'un joueur vient de poser : ouverte à tous, orientation du joueur, sans nom. */
+    /** Ancre qu'un joueur vient de poser : ouverte à tous, orientation du joueur, sans nom ni couleur. */
     static Anchor placed(Block block) {
         return new Anchor(UUID.randomUUID(), block.getWorld(), block.getX(), block.getY(), block.getZ(), false,
-            Orientation.DEFAULT, 0f, null);
+            Orientation.DEFAULT, 0f, null, null);
     }
 
     UUID id() {
@@ -135,6 +138,24 @@ final class Anchor {
 
     void setName(String name) {
         this.name = name;
+    }
+
+    /** Couleur choisie pour la paire (la même sur l'ancre liée, voir {@link AnchorStore#setColor}), null sans choix. */
+    DyeColor color() {
+        return color;
+    }
+
+    void setColor(DyeColor color) {
+        this.color = color;
+    }
+
+    static DyeColor parseColor(Object raw) {
+        if (raw == null) return null;
+        try {
+            return DyeColor.valueOf(String.valueOf(raw).trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }
 
