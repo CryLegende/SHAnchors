@@ -61,28 +61,15 @@ ligne. Les deux formats ne restent donc pas côte à côte sans s'empiler.
 
 ## Dépendances
 
-- Optionnelles : `SuperiorSkyblock2` (ancres limitées aux îles, accès des visiteurs), `SHSkyBridge` (mode réseau),
+- Optionnelles : `SuperiorSkyblock2` (ancres limitées aux îles, accès des visiteurs),
   `ViaVersion` (version du client pour la fenêtre du nom)
-
-## Mode réseau
-
-Avec **SHSkyBridge** installé (plusieurs serveurs se partagent les îles, chacune étant hébergée par un seul) et `reseau.actif: true`
-(valeur par défaut) :
-
-- les ancres sont dans le `anchors.yml` de chaque serveur et suivent leur île quand SHSkyBridge la déplace (`/skybridge deplacer`) ;
-- l'ancien hôte garde ses copies : une ancre d'une autre île peut leur être liée (liaison d'administrateur) et sa destination doit rester connue ;
-- une ancre sur une île hébergée par un autre serveur n'est jamais vérifiée ni retirée ici (ses chunks ne sont pas à jour) ;
-- une liaison n'est jamais supprimée parce que sa destination est inconnue ici ou sur une île hébergée ailleurs : s'accroupir sur l'ancre
-  téléporte vers la destination, et SHSkyBridge envoie le joueur sur le serveur de l'île.
-
-Sans SHSkyBridge, ou sans la clé `reseau`, le plugin se comporte comme sur un serveur seul.
 
 ## Commandes
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
 | `/shanchors give <joueur> [quantité]` | — | Donne des ancres de téléportation (dans l'inventaire, le reste posé sur le joueur comme `/give`). | `shanchors.admin.give` |
-| `/shanchors reload` | — | Recharge `config.yml` et `messages.yml`. Un fichier illisible ne change rien : le message donne le fichier et l'erreur. La section `reseau` demande un redémarrage, `anchors.yml` n'est jamais touché. | `shanchors.admin.reload` |
+| `/shanchors reload` | — | Recharge `config.yml` et `messages.yml`. Un fichier illisible ne change rien : le message donne le fichier et l'erreur. `anchors.yml` n'est jamais touché. | `shanchors.admin.reload` |
 | `/shanchors info` | — | Affiche l'état de l'ancre regardée : nom, position, accès, orientation, liaison. Joueur seulement. | `shanchors.admin.info` |
 
 Sans argument, `/shanchors` rappelle les sous-commandes que l'on a le droit d'utiliser. `give` et `reload` marchent depuis la console.
@@ -103,7 +90,7 @@ Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'
 
 <pre>
 plugins/SHAnchors/
-├── <a href="src/main/resources/config.yml">config.yml</a>     objet ancre, noms, fenêtre de saisie, menu, liste, couleurs, téléportation, particules, sons, mode réseau
+├── <a href="src/main/resources/config.yml">config.yml</a>     objet ancre, noms, fenêtre de saisie, menu, liste, couleurs, téléportation, particules, sons
 └── <a href="src/main/resources/messages.yml">messages.yml</a>   messages du plugin et textes de la fenêtre du nom
 </pre>
 

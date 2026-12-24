@@ -30,7 +30,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Predicate;
 import java.util.logging.Logger;
 
 /**
@@ -414,10 +413,10 @@ final class AnchorStore {
     }
 
     /** Ancres dont le bloc a disparu dans un chunk chargé (rien n'est chargé pour vérifier). */
-    List<Anchor> orphans(Predicate<Anchor> skip) {
+    List<Anchor> orphans() {
         List<Anchor> found = new ArrayList<>();
         for (Anchor anchor : anchors.values()) {
-            if (!anchor.chunkLoaded() || skip.test(anchor)) continue;
+            if (!anchor.chunkLoaded()) continue;
             Block block = anchor.block();
             if (block != null && block.getType() != Material.RESPAWN_ANCHOR) found.add(anchor);
         }

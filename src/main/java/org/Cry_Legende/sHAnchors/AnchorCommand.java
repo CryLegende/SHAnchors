@@ -136,7 +136,6 @@ final class AnchorCommand implements TabExecutor {
         } else {
             plugin.send(player, "info-link-unknown");
         }
-        if (plugin.isForeign(anchor)) plugin.send(player, "info-foreign");
     }
 
     private static String[] place(Anchor anchor) {

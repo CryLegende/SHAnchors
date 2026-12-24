@@ -3,7 +3,7 @@
 # %world%, %x%, %y%, %z%, %orientation%, %mot%, %nombre%.
 # teleported et hint s'affichent au-dessus de la barre d'objets, les autres dans le chat.
 
-# Nom affiché d'une ancre qui n'en a pas, et d'une ancre d'un monde pas chargé ou d'un autre serveur
+# Nom affiché d'une ancre qui n'en a pas, et d'une ancre d'un monde pas chargé
 unnamed: "Ancre %x% %y% %z%"
 unknown-anchor: "Ancre lointaine"
 
@@ -59,7 +59,7 @@ player-not-found: "&7&l« &c&lSH &8&l» &7Joueur &cintrouvable&7."
 invalid-amount: "&7&l« &c&lSH &8&l» &7Quantité &cinvalide&7 (1 à 2304)."
 anchor-given: "&7&l« &a&lSH &8&l» &a%amount%&7 ancre(s) donnée(s) à &a%player%&7."
 admin-usage: "&7&l« &e&lSH &8&l» &7Tapez &e/shanchors <%commands%>&7."
-reload-done: "&7&l« &a&lSH &8&l» &7Configuration &arechargée&7. &8(la section reseau demande un redémarrage)"
+reload-done: "&7&l« &a&lSH &8&l» &7Configuration &arechargée&7."
 reload-error: "&7&l« &c&lSH &8&l» &7Rechargement &cannulé&7, l'ancienne configuration reste en place. &c%error%"
 
 # /shanchors info
@@ -73,4 +73,3 @@ info-link: " &8• &7Liée à &e%nom% &7en %world% %x% %y% %z%"
 info-link-none: " &8• &7Liée à aucune ancre"
 info-link-pending: " &8• &7Liée à une ancre d'un monde pas encore chargé"
 info-link-unknown: " &8• &7Liée à une ancre inconnue sur ce serveur"
-info-foreign: " &8• &7Île hébergée par un autre serveur, l'ancre est vérifiée là-bas"

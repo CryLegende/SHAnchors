@@ -9,7 +9,7 @@
 # Commandes (racine d'administration, console comprise sauf info) :
 #   /shanchors give <joueur> [quantité]   Donne des ancres de téléportation.
 #   /shanchors reload                     Recharge config.yml et messages.yml. Un fichier illisible ne change rien.
-#                                         La section 'reseau' demande un redémarrage ; anchors.yml n'est jamais touché.
+#                                         anchors.yml n'est jamais touché.
 #   /shanchors info                       Affiche l'état de l'ancre regardée (joueur seulement).
 #
 # Permissions (op par défaut) :
@@ -19,8 +19,7 @@
 #     shanchors.admin.info     /shanchors info
 #   shanchors.bypass         Poser, régler et utiliser une ancre hors de son île.
 #
-# Les ancres sont enregistrées dans anchors.yml. Les messages et la fenêtre du nom sont dans messages.yml. Avec
-# plusieurs serveurs, voir la section 'reseau' en bas du fichier.
+# Les ancres sont enregistrées dans anchors.yml. Les messages et la fenêtre du nom sont dans messages.yml.
 # ======================================================================== #
 
 # Objet Ancre de téléportation. Les ancres déjà données gardent leur nom et leur description.
@@ -380,11 +379,3 @@ sounds:
     sound: "ENTITY_ENDERMAN_TELEPORT"
     volume: 0.3
     pitch: 1.0
-
-# Mode réseau. Actif seulement si SHSkyBridge est installé (plusieurs serveurs se partagent les îles) et 'actif' vaut
-# true. Chaque serveur ne vérifie et ne nettoie que les ancres des îles qu'il héberge, et une liaison n'est jamais
-# supprimée parce que sa destination est inconnue ici ou sur une île hébergée ailleurs (la téléportation y envoie le joueur).
-# Les ancres d'une île suivent l'île quand SHSkyBridge la déplace. Sans SHSkyBridge, rien de ceci n'est utilisé.
-# Demande un redémarrage.
-reseau:
-  actif: true

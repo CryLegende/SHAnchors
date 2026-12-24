@@ -4,9 +4,8 @@ main: org.Cry_Legende.sHAnchors.SHAnchors
 api-version: '1.21'
 description: "Ancres de téléportation à poser sur son île et à lier entre elles : s'accroupir sur une ancre téléporte à l'autre."
 author: Cry_Legende
-# SuperiorSkyblock2 limite les ancres aux îles ; SHSkyBridge (plusieurs serveurs) et ViaVersion (version du client
-# pour la fenêtre du nom) sont facultatifs.
-softdepend: [SuperiorSkyblock2, SHSkyBridge, ViaVersion]
+# SuperiorSkyblock2 limite les ancres aux îles ; ViaVersion (version du client pour la fenêtre du nom) est facultatif.
+softdepend: [SuperiorSkyblock2, ViaVersion]
 
 commands:
   shanchors:

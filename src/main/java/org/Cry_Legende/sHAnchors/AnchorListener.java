@@ -125,8 +125,8 @@ final class AnchorListener implements Listener {
         }
         Anchor destination = store.get(partnerId);
         if (destination == null) {
-            // Destination dans un monde pas encore chargé, ou (plusieurs serveurs) sur un autre serveur : la liaison reste
-            if (!store.isPending(partnerId) && !plugin.isNetwork()) {
+            // Destination dans un monde pas encore chargé : la liaison reste
+            if (!store.isPending(partnerId)) {
                 store.unlinkIf(origin.id(), partnerId);
                 plugin.send(player, "destination-missing");
             }
@@ -139,11 +139,6 @@ final class AnchorListener implements Listener {
 
         World world = destination.world();
         if (world == null) return;
-        if (plugin.isForeign(destination)) {
-            // Île hébergée ailleurs : ses chunks ne sont pas à jour ici, SHSkyBridge envoie le joueur sur son serveur
-            go(player, destination, new Location(world, destination.x() + 0.5, destination.y() + 1, destination.z() + 0.5), false);
-            return;
-        }
         // Le chunk d'arrivée est chargé sans bloquer le serveur, puis l'arrivée est vérifiée
         world.getChunkAtAsync(destination.x() >> 4, destination.z() >> 4).thenAccept(chunk -> arrive(player, destination));
     }
@@ -165,7 +160,7 @@ final class AnchorListener implements Listener {
             plugin.lastTeleport().remove(player.getUniqueId());
             return;
         }
-        go(player, destination, exit, true);
+        go(player, destination, exit);
     }
 
     /**
@@ -186,7 +181,7 @@ final class AnchorListener implements Listener {
         return new Location(world, anchor.x() + 0.5, floor, anchor.z() + 0.5);
     }
 
-    private void go(Player player, Anchor destination, Location target, boolean checked) {
+    private void go(Player player, Anchor destination, Location target) {
         Location from = player.getLocation();
         switch (destination.orientation()) {
             case DEFAULT -> {
@@ -197,20 +192,15 @@ final class AnchorListener implements Listener {
             default -> target.setYaw(destination.orientation().yaw());
         }
         effects(player, from);
-        // Vers une île d'un autre serveur (pas de contrôle de l'arrivée), les bêtes restent
-        LeashedAnimals herd = checked ? LeashedAnimals.leave(plugin, player, target) : null;
+        LeashedAnimals herd = LeashedAnimals.leave(plugin, player, target);
         player.teleportAsync(target).whenComplete((done, error) -> {
-            boolean success = Boolean.TRUE.equals(done);
-            if (herd != null) {
-                if (success) herd.follow();
-                else herd.cancel();
-            }
-            if (success) {
+            if (Boolean.TRUE.equals(done)) {
+                herd.follow();
                 plugin.lastTeleport().put(player.getUniqueId(), System.currentTimeMillis());
                 effects(player, player.getLocation());
                 plugin.actionBar(player, "teleported", "%nom%", plugin.label(destination));
-            } else if (checked) {
-                // Vers une île d'un autre serveur, SHSkyBridge annule la téléportation et envoie le joueur : pas un échec
+            } else {
+                herd.cancel();
                 plugin.send(player, "teleport-failed");
                 plugin.lastTeleport().remove(player.getUniqueId());
             }

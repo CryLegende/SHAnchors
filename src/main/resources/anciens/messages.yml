@@ -1,0 +1,4 @@
+# Textes d'une version d'avant : une clé du serveur qui a encore l'un d'eux prend celui de messages.yml, ou disparaît s'il n'y
+# est plus.
+reload-done: "&7&l« &a&lSH &8&l» &7Configuration &arechargée&7. &8(la section reseau demande un redémarrage)"
+info-foreign: " &8• &7Île hébergée par un autre serveur, l'ancre est vérifiée là-bas"

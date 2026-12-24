@@ -5,8 +5,6 @@ import com.bgsoftware.superiorskyblock.api.island.Island;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
-import org.Cry_Legende.sHAnchors.network.IslandHosts;
-import org.Cry_Legende.sHAnchors.network.SkyBridgeHosts;
 import org.Cry_Legende.socle.ConversionObjets;
 import org.Cry_Legende.socle.DialogBlindness;
 import org.Cry_Legende.socle.FichierConfig;
@@ -67,9 +65,6 @@ public final class SHAnchors extends JavaPlugin {
     private ConversionObjets conversion;
     private NamespacedKey itemKey;
     private boolean ssb;
-    // Non nul seulement avec SHSkyBridge (plusieurs serveurs se partagent les îles) : les ancres d'une île hébergée
-    // ailleurs ne sont ni vérifiées ni retirées ici, et une liaison n'est jamais supprimée faute de pouvoir la vérifier
-    private IslandHosts hosts;
 
     private volatile Particle.DustOptions dustPublic = new Particle.DustOptions(Color.PURPLE, 1f);
     private volatile Particle.DustOptions dustIsland = new Particle.DustOptions(Color.RED, 1f);
@@ -100,7 +95,6 @@ public final class SHAnchors extends JavaPlugin {
 
         ssb = pm.getPlugin("SuperiorSkyblock2") != null;
         getLogger().info(ssb ? "SuperiorSkyblock2 détecté : ancres limitées aux îles." : "SuperiorSkyblock2 absent : ancres posables partout.");
-        enableNetwork();
 
         store = new AnchorStore(this);
         store.load();
@@ -129,22 +123,6 @@ public final class SHAnchors extends JavaPlugin {
         if (conversion != null) conversion.arreter();
         if (blindness != null) blindness.shutdown();
         if (menus != null) menus.closeAll();
-    }
-
-    /**
-     * Passe en mode réseau si SHSkyBridge est installé et 'reseau.actif' est vrai. Les classes qui touchent à SHSkyBridge
-     * ne sont chargées qu'ici : sans lui, le plugin se comporte comme sur un serveur seul.
-     */
-    private void enableNetwork() {
-        if (!config.getBoolean("reseau.actif", true)) return;
-        if (!ssb || !getServer().getPluginManager().isPluginEnabled("SHSkyBridge")) return;
-        try {
-            hosts = SkyBridgeHosts.open();
-            getLogger().info("SHSkyBridge détecté : seules les ancres des îles hébergées ici sont vérifiées, aucune liaison n'est supprimée faute de pouvoir la vérifier.");
-        } catch (Exception | LinkageError e) {
-            hosts = null;
-            getLogger().severe("SHSkyBridge présent mais inutilisable, fonctionnement d'un serveur seul : " + e);
-        }
     }
 
     /** Dialogues natifs pour saisir un nom (Paper 1.21.6 et plus), sinon tout passe par le chat. */
@@ -210,7 +188,7 @@ public final class SHAnchors extends JavaPlugin {
 
     /** Retire les ancres dont le bloc a disparu. Seuls les chunks chargés sont examinés : ne charge aucun chunk. */
     private void removeOrphans() {
-        List<Anchor> orphans = store.orphans(this::isForeign);
+        List<Anchor> orphans = store.orphans();
         for (Anchor anchor : orphans) store.remove(anchor.id());
         if (!orphans.isEmpty()) getLogger().info(orphans.size() + " ancre(s) dont le bloc a disparu retirée(s).");
     }
@@ -221,24 +199,9 @@ public final class SHAnchors extends JavaPlugin {
         return ssb;
     }
 
-    /** Mode réseau actif (plusieurs serveurs hébergent des îles). */
-    boolean isNetwork() {
-        return hosts != null;
-    }
-
     /** Île qui contient ce point, null sans SuperiorSkyblock2 ou hors de toute île. */
     Island islandAt(Location location) {
         return ssb && location.getWorld() != null ? SuperiorSkyblockAPI.getIslandAt(location) : null;
-    }
-
-    /**
-     * Vrai si l'ancre est sur une île hébergée par un autre serveur : ses chunks ne sont pas à jour ici, ce qu'on y lit
-     * ne prouve rien. Jamais vrai sans SHSkyBridge, ni pour une ancre hors de toute île.
-     */
-    boolean isForeign(Anchor anchor) {
-        if (hosts == null || anchor.world() == null) return false;
-        Island island = islandAt(anchor.location());
-        return island != null && !hosts.isHostedHere(island.getUniqueId());
     }
 
     /** Peut poser une ancre ici : membre de l'île (ou permission bypass, ou serveur sans îles). */

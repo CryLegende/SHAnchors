@@ -69,12 +69,9 @@
             <groupId>com.viaversion</groupId>
             <artifactId>viaversion-api</artifactId>
         </dependency>
-        <!-- Facultatif à l'exécution (softdepend) : sans lui, le plugin se comporte comme sur un serveur seul -->
         <dependency>
-            <groupId>org.Cry_Legende</groupId>
-            <artifactId>SHSkyBridge</artifactId>
-            <version>1.0</version>
-            <scope>provided</scope>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
         </dependency>
     </dependencies>
 </project>
