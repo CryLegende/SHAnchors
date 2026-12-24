@@ -40,7 +40,7 @@ import java.util.logging.Logger;
  * fait sous le verrou de l'objet, donc une liaison a toujours ses deux côtés. Chaque modification marque le fichier à
  * réécrire : {@link #saveIfChanged()}, appelé toutes les quelques secondes, le réécrit hors du fil du serveur.
  * <p>
- * Une entrée d'anchors.yml dont le monde n'est pas chargé (PhantomWorlds) ou illisible est gardée telle quelle et
+ * Une entrée d'anchors.yml dont le monde n'est pas chargé ou illisible est gardée telle quelle et
  * réécrite à l'identique : elle n'est jamais perdue.
  */
 final class AnchorStore {
