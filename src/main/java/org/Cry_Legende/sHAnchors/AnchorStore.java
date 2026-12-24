@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHAnchors;
 
+import org.Cry_Legende.socle.Ecriture;
 import org.bukkit.Bukkit;
 import org.bukkit.DyeColor;
 import org.bukkit.Material;
@@ -16,10 +17,8 @@ import org.yaml.snakeyaml.representer.Representer;
 import java.io.File;
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -51,7 +50,6 @@ final class AnchorStore {
     /** Lance une écriture hors du fil du serveur. */
     private final Consumer<Runnable> background;
     private final File file;
-    private final File temp;
     private final Map<UUID, Anchor> anchors = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> links = new ConcurrentHashMap<>();
     private final Map<ChunkKey, Set<UUID>> byChunk = new ConcurrentHashMap<>();
@@ -69,7 +67,6 @@ final class AnchorStore {
         this.log = log;
         this.background = background;
         this.file = new File(folder, "anchors.yml");
-        this.temp = new File(folder, "anchors.yml.tmp");
     }
 
     // ------------------------------------------------------------------ lecture
@@ -400,13 +397,8 @@ final class AnchorStore {
             options.setAllowUnicode(true);
             options.setWidth(4096);
             Yaml yaml = new Yaml(new SafeConstructor(new LoaderOptions()), new Representer(options), options);
-            // Fichier temporaire puis remplacement : un arrêt pendant l'écriture ne laisse pas un anchors.yml tronqué
             try {
-                Files.createDirectories(file.toPath().toAbsolutePath().getParent());
-                try (Writer writer = Files.newBufferedWriter(temp.toPath(), StandardCharsets.UTF_8)) {
-                    yaml.dump(root, writer);
-                }
-                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                Ecriture.ecrire(file.toPath(), yaml.dump(root));
             } catch (IOException | RuntimeException e) {
                 changed.set(true);
                 log.severe("Impossible d'écrire anchors.yml (" + e.getMessage() + "), nouvel essai à la prochaine sauvegarde.");
