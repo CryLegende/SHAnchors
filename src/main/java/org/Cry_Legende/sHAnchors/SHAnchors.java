@@ -78,13 +78,13 @@ public final class SHAnchors extends JavaPlugin {
             config = FichierConfig.charger(this, "config.yml");
         } catch (IOException | InvalidConfigurationException e) {
             // Jamais réécrit : le fichier du serveur reste tel quel, les valeurs du jar servent en attendant
-            getLogger().severe("config.yml illisible (" + detail(e) + "), valeurs du jar utilisées. Corrigez le fichier puis faites /shanchors reload.");
+            getLogger().severe("config.yml illisible, valeurs du jar utilisées. " + detail(e) + ". Corrigez le fichier puis faites /shanchors reload.");
             config = jarFile("config.yml");
         }
         try {
             messages = FichierConfig.charger(this, "messages.yml");
         } catch (IOException | InvalidConfigurationException e) {
-            getLogger().severe("messages.yml illisible (" + detail(e) + "), textes du jar utilisés. Corrigez le fichier puis faites /shanchors reload.");
+            getLogger().severe("messages.yml illisible, textes du jar utilisés. " + detail(e) + ". Corrigez le fichier puis faites /shanchors reload.");
             messages = jarFile("messages.yml");
         }
 

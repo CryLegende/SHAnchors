@@ -1,6 +1,7 @@
 package org.Cry_Legende.sHAnchors;
 
 import org.Cry_Legende.socle.Ecriture;
+import org.Cry_Legende.socle.FichierYaml;
 import org.bukkit.Bukkit;
 import org.bukkit.DyeColor;
 import org.bukkit.Material;
@@ -285,7 +286,7 @@ final class AnchorStore {
             parsed = new Yaml(new SafeConstructor(options)).load(reader);
         } catch (IOException | RuntimeException e) {
             readable = false;
-            log.severe("anchors.yml illisible, il ne sera pas réécrit pour ne rien perdre : " + e.getMessage());
+            log.severe("anchors.yml illisible, il ne sera pas réécrit pour ne rien perdre : " + problem(e));
             return;
         }
         if (!(parsed instanceof Map<?, ?> root)) return;
@@ -298,6 +299,16 @@ final class AnchorStore {
         }
         log.info(anchors.size() + " ancre(s) chargée(s)" + (pending.isEmpty() ? "." : ", " + pending.size()
             + " en attente (monde pas encore chargé ou entrée illisible)."));
+    }
+
+    /** Ce qui ne va pas dans anchors.yml, en français et avec la ligne. */
+    private String problem(Exception error) {
+        try {
+            FichierYaml.lire("anchors.yml", Files.readString(file.toPath(), StandardCharsets.UTF_8));
+        } catch (IOException clear) {
+            return clear.getMessage();
+        }
+        return error.getMessage();
     }
 
     private Resolution resolve(String key, Object raw) {
