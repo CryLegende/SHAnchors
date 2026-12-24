@@ -15,6 +15,7 @@ import io.papermc.paper.registry.data.dialog.type.DialogType;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.Cry_Legende.socle.Couleurs;
 import org.Cry_Legende.socle.DialogBlindness;
 import org.Cry_Legende.socle.ViaSupport;
 import org.bukkit.entity.Player;
@@ -73,7 +74,7 @@ final class NameInput implements Listener {
     /** Bouton « Nom » du menu : la fenêtre de saisie, ou la saisie dans le chat pour un client sans dialogues. */
     void start(Player player, Anchor anchor) {
         player.closeInventory();
-        if (blindness != null && supported(player)) {
+        if (supported(player)) {
             Pending ticket = issue(player, anchor, false);
             Dialog dialog;
             try {
@@ -85,7 +86,7 @@ final class NameInput implements Listener {
             }
             // au tick suivant : le temps que le menu se ferme chez le joueur
             plugin.getServer().getScheduler().runTask(plugin, () -> {
-                if (pending.get(player.getUniqueId()) != ticket || !player.isOnline()) return;
+                if (pending.get(player.getUniqueId()) != ticket || !SHAnchors.present(player)) return;
                 try {
                     blindness.show(player, dialog);
                 } catch (RuntimeException e) {
@@ -146,7 +147,7 @@ final class NameInput implements Listener {
     }
 
     private Component text(String line, Anchor anchor) {
-        return SHAnchors.LEGACY.deserialize(SHAnchors.fill(line == null ? "" : line, "%nom%", plugin.label(anchor)));
+        return Couleurs.composant(SHAnchors.fill(line == null ? "" : line, "%nom%", plugin.label(anchor)));
     }
 
     private static Key key(String token, String action) {
@@ -174,7 +175,7 @@ final class NameInput implements Listener {
     }
 
     private void answer(Player player, String token, String action, String typed) {
-        if (!player.isOnline()) return;
+        if (!SHAnchors.present(player)) return;
         Pending ticket = pending.get(player.getUniqueId());
         if (ticket == null || ticket.chat()
             || !MessageDigest.isEqual(ticket.token().getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8))
@@ -201,7 +202,7 @@ final class NameInput implements Listener {
         event.setCancelled(true);
         String typed = PlainTextComponentSerializer.plainText().serialize(event.message()).strip();
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (!player.isOnline()) return;
+            if (!SHAnchors.present(player)) return;
             if (System.currentTimeMillis() > ticket.expiresAt()) {
                 plugin.send(player, "rename-expired");
             } else if (typed.equalsIgnoreCase(String.valueOf(plugin.config().getString("names.cancel-word")))) {

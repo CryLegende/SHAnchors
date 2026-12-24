@@ -144,7 +144,7 @@ final class AnchorListener implements Listener {
     }
 
     private void arrive(Player player, Anchor destination) {
-        if (!player.isOnline() || store.get(destination.id()) != destination) return;
+        if (!SHAnchors.present(player) || store.get(destination.id()) != destination) return;
         Block block = destination.block();
         if (block == null) return;
         if (block.getType() != Material.RESPAWN_ANCHOR) {

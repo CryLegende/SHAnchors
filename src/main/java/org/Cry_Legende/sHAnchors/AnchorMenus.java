@@ -2,6 +2,7 @@ package org.Cry_Legende.sHAnchors;
 
 import com.bgsoftware.superiorskyblock.api.island.Island;
 import net.kyori.adventure.text.Component;
+import org.Cry_Legende.socle.Couleurs;
 import org.bukkit.Bukkit;
 import org.bukkit.DyeColor;
 import org.bukkit.Material;
@@ -112,7 +113,7 @@ final class AnchorMenus implements Listener {
         MainMenu menu = new MainMenu(anchor.id());
         int rows = Math.clamp(cfg().getInt("gui.rows"), 1, 6);
         menu.inventory = Bukkit.createInventory(menu, rows * 9,
-            SHAnchors.component(SHAnchors.fill(cfg().getString("gui.title"), "%nom%", plugin.label(anchor))));
+            Couleurs.droit(SHAnchors.fill(cfg().getString("gui.title"), "%nom%", plugin.label(anchor))));
         fillMain(menu, anchor);
         player.openInventory(menu.inventory);
     }
@@ -245,7 +246,7 @@ final class AnchorMenus implements Listener {
         int shown = Math.clamp(page, 0, pages - 1);
         ListMenu menu = new ListMenu(anchor.id(), shown);
         String title = cfg().getString(pages > 1 ? "list.title-pages" : "list.title");
-        menu.inventory = Bukkit.createInventory(menu, LIST_SIZE, SHAnchors.component(SHAnchors.fill(title,
+        menu.inventory = Bukkit.createInventory(menu, LIST_SIZE, Couleurs.droit(SHAnchors.fill(title,
             "%nom%", plugin.label(anchor), "%page%", String.valueOf(shown + 1), "%pages%", String.valueOf(pages))));
         Inventory inventory = menu.inventory;
         int start = shown * LIST_ENTRIES;
@@ -400,7 +401,7 @@ final class AnchorMenus implements Listener {
     private void openColors(Player player, Anchor anchor) {
         ColorMenu menu = new ColorMenu(anchor.id());
         int rows = Math.clamp(cfg().getInt("colors.rows"), 1, 6);
-        menu.inventory = Bukkit.createInventory(menu, rows * 9, SHAnchors.component(cfg().getString("colors.title")));
+        menu.inventory = Bukkit.createInventory(menu, rows * 9, Couleurs.droit(cfg().getString("colors.title")));
         for (DyeColor color : DyeColor.values()) {
             int slot = cfg().getInt("colors.slots." + color.name(), -1);
             String path = color == anchor.color() ? "colors.current-item" : "colors.color-item";
@@ -460,9 +461,9 @@ final class AnchorMenus implements Listener {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return item;
-        meta.displayName(SHAnchors.component(name));
+        meta.displayName(Couleurs.droit(name));
         List<Component> lines = new ArrayList<>(lore.size());
-        for (String line : lore) lines.add(SHAnchors.component(line));
+        for (String line : lore) lines.add(Couleurs.droit(line));
         meta.lore(lines);
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
         if (glow) meta.setEnchantmentGlintOverride(true);

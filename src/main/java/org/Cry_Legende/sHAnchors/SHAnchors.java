@@ -2,13 +2,13 @@ package org.Cry_Legende.sHAnchors;
 
 import com.bgsoftware.superiorskyblock.api.SuperiorSkyblockAPI;
 import com.bgsoftware.superiorskyblock.api.island.Island;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.Cry_Legende.socle.ConversionObjets;
+import org.Cry_Legende.socle.Couleurs;
 import org.Cry_Legende.socle.DialogBlindness;
 import org.Cry_Legende.socle.FichierConfig;
 import org.Cry_Legende.socle.NomsJeu;
+import org.Cry_Legende.socle.Socle;
+import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.DyeColor;
 import org.bukkit.Location;
@@ -25,7 +25,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.enchantments.Enchantment;
-import org.bukkit.permissions.Permission;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -46,7 +45,6 @@ import java.util.regex.Pattern;
 public final class SHAnchors extends JavaPlugin {
 
     static final String BYPASS_PERMISSION = "shanchors.bypass";
-    static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder().character('&').hexColors().build();
     // Codes de couleur (& ou §) qu'un joueur pourrait glisser dans un nom
     private static final Pattern CODES = Pattern.compile("(?i)[&§](#[0-9a-f]{6}|[0-9a-fk-orx])|§");
 
@@ -73,11 +71,8 @@ public final class SHAnchors extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        // Un premier chargement par PlugMan n'enregistre pas les permissions du plugin.yml
+        Socle.demarrer(this);
         PluginManager pm = getServer().getPluginManager();
-        for (Permission permission : getPluginMeta().getPermissions()) {
-            if (pm.getPermission(permission.getName()) == null) pm.addPermission(permission);
-        }
         itemKey = new NamespacedKey(this, "ancre");
         try {
             config = FichierConfig.charger(this, "config.yml");
@@ -96,10 +91,10 @@ public final class SHAnchors extends JavaPlugin {
         ssb = pm.getPlugin("SuperiorSkyblock2") != null;
         getLogger().info(ssb ? "SuperiorSkyblock2 détecté : ancres limitées aux îles." : "SuperiorSkyblock2 absent : ancres posables partout.");
 
-        store = new AnchorStore(this);
+        store = new AnchorStore(getDataFolder(), getLogger(), task -> getServer().getScheduler().runTaskAsynchronously(this, task));
         store.load();
         menus = new AnchorMenus(this, store);
-        enableDialogs();
+        blindness = new DialogBlindness(this, config.getBoolean("dialogs.blind-during-dialogs", true));
         nameInput = new NameInput(this, store, menus, blindness);
         pm.registerEvents(new AnchorListener(this, store, menus), this);
         pm.registerEvents(menus, this);
@@ -123,17 +118,6 @@ public final class SHAnchors extends JavaPlugin {
         if (conversion != null) conversion.arreter();
         if (blindness != null) blindness.shutdown();
         if (menus != null) menus.closeAll();
-    }
-
-    /** Dialogues natifs pour saisir un nom (Paper 1.21.6 et plus), sinon tout passe par le chat. */
-    private void enableDialogs() {
-        try {
-            Class.forName("io.papermc.paper.event.player.PlayerCustomClickEvent");
-            blindness = new DialogBlindness(this, config.getBoolean("dialogs.blind-during-dialogs", true));
-        } catch (ClassNotFoundException | LinkageError e) {
-            blindness = null;
-            getLogger().info("Dialogues indisponibles sur ce serveur : les noms se tapent dans le chat.");
-        }
     }
 
     /**
@@ -161,7 +145,7 @@ public final class SHAnchors extends JavaPlugin {
         }
         config = freshConfig;
         messages = freshMessages;
-        if (blindness != null) blindness.setEnabled(config.getBoolean("dialogs.blind-during-dialogs", true));
+        blindness.setEnabled(config.getBoolean("dialogs.blind-during-dialogs", true));
         applySettings();
         return null;
     }
@@ -191,6 +175,11 @@ public final class SHAnchors extends JavaPlugin {
         List<Anchor> orphans = store.orphans();
         for (Anchor anchor : orphans) store.remove(anchor.id());
         if (!orphans.isEmpty()) getLogger().info(orphans.size() + " ancre(s) dont le bloc a disparu retirée(s).");
+    }
+
+    /** Ce joueur est toujours celui qui est en jeu : après une reconnexion, l'ancien objet se dit encore en ligne. */
+    static boolean present(Player player) {
+        return Bukkit.getPlayer(player.getUniqueId()) == player;
     }
 
     // ------------------------------------------------------------------ îles
@@ -237,8 +226,8 @@ public final class SHAnchors extends JavaPlugin {
     ItemStack anchorItem(int amount) {
         ItemStack item = new ItemStack(Material.RESPAWN_ANCHOR, Math.max(1, amount));
         ItemMeta meta = item.getItemMeta();
-        meta.itemName(component(config.getString("anchor.name")));
-        meta.lore(components(config.getStringList("anchor.lore")));
+        meta.itemName(Couleurs.droit(config.getString("anchor.name")));
+        meta.lore(config.getStringList("anchor.lore").stream().map(Couleurs::droit).toList());
         meta.setEnchantmentGlintOverride(true);
         meta.getPersistentDataContainer().set(itemKey, PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);
@@ -278,14 +267,14 @@ public final class SHAnchors extends JavaPlugin {
     void send(CommandSender to, String key, String... placeholders) {
         String text = raw(key);
         if (text == null || text.isEmpty()) return;
-        to.sendMessage(LEGACY.deserialize(fill(text, placeholders)));
+        to.sendMessage(Couleurs.composant(fill(text, placeholders)));
     }
 
     /** Envoie un message de messages.yml au-dessus de la barre d'objets. Un message vide n'est pas envoyé. */
     void actionBar(Player to, String key, String... placeholders) {
         String text = raw(key);
         if (text == null || text.isEmpty()) return;
-        to.sendActionBar(LEGACY.deserialize(fill(text, placeholders)));
+        to.sendActionBar(Couleurs.composant(fill(text, placeholders)));
     }
 
     /** Nom de l'ancre, ou « Ancre x y z » (message unnamed) si elle n'en a pas. */
@@ -300,6 +289,10 @@ public final class SHAnchors extends JavaPlugin {
 
     /** Nom tapé par un joueur : sans codes de couleur, espaces resserrés, coupé à la longueur permise. */
     String cleanName(String typed) {
+        return cleanName(typed, maxNameLength());
+    }
+
+    static String cleanName(String typed, int max) {
         String text = typed == null ? "" : typed;
         // « &&a1 » redonnerait « &1 » après un seul passage : on recommence jusqu'à ce qu'il n'y ait plus de code
         for (String before = null; !text.equals(before); ) {
@@ -307,7 +300,6 @@ public final class SHAnchors extends JavaPlugin {
             text = CODES.matcher(text).replaceAll("");
         }
         text = text.replaceAll("\\s+", " ").strip();
-        int max = maxNameLength();
         return text.length() > max ? text.substring(0, max).strip() : text;
     }
 
@@ -342,17 +334,6 @@ public final class SHAnchors extends JavaPlugin {
             i++;
         }
         return out.toString();
-    }
-
-    /** Texte d'objet ou de menu : couleurs &, sans l'italique que le jeu met aux noms d'objets. */
-    static Component component(String legacy) {
-        return LEGACY.deserialize(legacy == null ? "" : legacy).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
-    }
-
-    static List<Component> components(List<String> lines) {
-        List<Component> out = new ArrayList<>(lines.size());
-        for (String line : lines) out.add(component(line));
-        return out;
     }
 
     // ------------------------------------------------------------------ noms du jeu, sons, couleurs

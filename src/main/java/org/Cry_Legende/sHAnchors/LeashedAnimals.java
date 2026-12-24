@@ -174,7 +174,7 @@ final class LeashedAnimals {
                 CROSSING.remove(id);
                 if (Boolean.TRUE.equals(done) && attach(animal)) return;
                 giveLeads(1);
-                if (!Boolean.TRUE.equals(done) && player.isOnline()) plugin.send(player, "animal-failed");
+                if (!Boolean.TRUE.equals(done) && SHAnchors.present(player)) plugin.send(player, "animal-failed");
             });
         }
         giveLeads(leads);
@@ -193,7 +193,7 @@ final class LeashedAnimals {
     }
 
     private boolean attach(Mob animal) {
-        return player.isOnline() && animal.isValid() && animal.getWorld().equals(player.getWorld())
+        return SHAnchors.present(player) && animal.isValid() && animal.getWorld().equals(player.getWorld())
             && animal.getLocation().distance(player.getLocation()) < LEASH && animal.setLeashHolder(player);
     }
 
@@ -201,7 +201,7 @@ final class LeashedAnimals {
     private void giveLeads(int count) {
         if (count <= 0) return;
         ItemStack leads = new ItemStack(Material.LEAD, count);
-        if (player.isOnline()) Dons.donner(player, leads);
+        if (SHAnchors.present(player)) Dons.donner(player, leads);
         else player.getWorld().dropItem(player.getLocation(), leads);
     }
 }

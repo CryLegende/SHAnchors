@@ -70,7 +70,8 @@ final class AnchorCommand implements TabExecutor {
             plugin.send(sender, "specify-player");
             return;
         }
-        Player target = Bukkit.getPlayer(args[1]);
+        // pseudo entier : « Lea » ne doit pas donner l'ancre à « Lea2010 »
+        Player target = Bukkit.getPlayerExact(args[1]);
         if (target == null) {
             plugin.send(sender, "player-not-found");
             return;

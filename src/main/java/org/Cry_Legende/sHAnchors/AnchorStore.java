@@ -30,6 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 /**
@@ -46,8 +47,9 @@ final class AnchorStore {
 
     enum LinkResult {OK, SAME, MISSING, TAKEN}
 
-    private final SHAnchors plugin;
     private final Logger log;
+    /** Lance une écriture hors du fil du serveur. */
+    private final Consumer<Runnable> background;
     private final File file;
     private final File temp;
     private final Map<UUID, Anchor> anchors = new ConcurrentHashMap<>();
@@ -63,11 +65,11 @@ final class AnchorStore {
     private long sequence;
     private long written;
 
-    AnchorStore(SHAnchors plugin) {
-        this.plugin = plugin;
-        this.log = plugin.getLogger();
-        this.file = new File(plugin.getDataFolder(), "anchors.yml");
-        this.temp = new File(plugin.getDataFolder(), "anchors.yml.tmp");
+    AnchorStore(File folder, Logger log, Consumer<Runnable> background) {
+        this.log = log;
+        this.background = background;
+        this.file = new File(folder, "anchors.yml");
+        this.temp = new File(folder, "anchors.yml.tmp");
     }
 
     // ------------------------------------------------------------------ lecture
@@ -117,9 +119,13 @@ final class AnchorStore {
         Block block = anchor.block();
         Anchor old = block == null ? null : at(block);
         if (old != null) removeQuietly(old.id());
+        addUnchecked(anchor);
+        changed();
+    }
+
+    void addUnchecked(Anchor anchor) {
         anchors.put(anchor.id(), anchor);
         byChunk.computeIfAbsent(anchor.chunk(), k -> ConcurrentHashMap.newKeySet()).add(anchor.id());
-        changed();
     }
 
     /** Retire l'ancre et sa liaison des deux côtés. Rend l'ancre qui lui était liée (null sans liaison). */
@@ -316,8 +322,7 @@ final class AnchorStore {
                 NumberConversions.toFloat(entry.get("yaw")),
                 name,
                 Anchor.parseColor(entry.get("color")));
-            anchors.put(id, anchor);
-            byChunk.computeIfAbsent(anchor.chunk(), k -> ConcurrentHashMap.newKeySet()).add(id);
+            addUnchecked(anchor);
             if (linked != null && !linked.equals(id)) {
                 UUID back = links.get(linked);
                 // l'autre côté, déjà chargé, a changé de liaison entre-temps : celle-ci n'existe plus
@@ -381,11 +386,8 @@ final class AnchorStore {
             pending.forEach(root::putIfAbsent);
             seq = ++sequence;
         }
-        if (async && plugin.isEnabled()) {
-            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> write(root, seq));
-        } else {
-            write(root, seq);
-        }
+        if (async) background.accept(() -> write(root, seq));
+        else write(root, seq);
     }
 
     private void write(Map<String, Object> root, long seq) {
@@ -400,7 +402,7 @@ final class AnchorStore {
             Yaml yaml = new Yaml(new SafeConstructor(new LoaderOptions()), new Representer(options), options);
             // Fichier temporaire puis remplacement : un arrêt pendant l'écriture ne laisse pas un anchors.yml tronqué
             try {
-                plugin.getDataFolder().mkdirs();
+                Files.createDirectories(file.toPath().toAbsolutePath().getParent());
                 try (Writer writer = Files.newBufferedWriter(temp.toPath(), StandardCharsets.UTF_8)) {
                     yaml.dump(root, writer);
                 }
